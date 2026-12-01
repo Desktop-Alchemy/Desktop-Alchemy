@@ -108,6 +108,8 @@ pnpm package
 
 The script builds release plugins and sensors, then the Tauri NSIS installer under `src-tauri/target/release/bundle/nsis/`. It includes the frontend, Rust program, official `transport.dll`, three C++ runtime DLLs, source manifest, licenses, counter package, and performance resources. No separate WebSocket SDK process is used. End users do not need Rust, Node, Python, or .NET; WebView2 provides the UI runtime.
 
+The installer registers `.m18plugin` for the current Windows user, using the bundled `icons/m18plugin.ico` and the main executable's package-open flow. It preserves an existing file handler and removes its own registration on uninstall.
+
 Release device ownership before running the installed executable's headless check from its installation directory:
 
 ```powershell
@@ -122,6 +124,6 @@ Separately verify process/handle cleanup, upgrade preservation, restart recovery
 
 The UI, windows, tray, MCP, executable, and installer use Desktop Alchemy / `desktop-alchemy.exe`. The Tauri identifier is `dev.masterain.desktopalchemy`; backups use `desktop-alchemy.platform.backup` v1. Production data is `%APPDATA%/dev.masterain.desktopalchemy/platform-v1/`. Legacy directories are not read or migrated; isolated tests use their explicitly assigned root.
 
-After a logo change, run `pnpm tauri icon src/assets/brand/logo.png` to regenerate `src-tauri/icons/`. Fontsource fonts and license texts are indexed in `licenses/README.md`; preserve the applicable notices in bundles. Diagnostic/test programs are not installed.
+After a logo change, run `pnpm tauri icon src/assets/brand/logo.png` to regenerate the app icons and update the logo artwork on the separate `src-tauri/icons/m18plugin.ico` document icon. Fontsource fonts and license texts are indexed in `licenses/README.md`; preserve the applicable notices in bundles. Diagnostic/test programs are not installed.
 
 The Rust workspace is `src-tauri/Cargo.toml`, with shared lockfile/target and interface/device crates under `crates/`. The development simulator is enabled with `pnpm tauri dev --features device-simulator` and is not a default release feature. `scripts/check-device-features.ps1` checks feature boundaries sequentially; `scripts/check-bindings.ps1` checks generated types. See [Adding a device](NEW-DEVICE.md), [Testing](TESTING.md), and [Hardware testing](HARDWARE-TESTING.md).

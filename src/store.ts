@@ -468,6 +468,7 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
   const applicationsLoading = ref(false);
   const exitRequested = ref(0);
   const trayNavigation = ref<{ action: TrayAction } | null>(null);
+  const pluginPackageQueue = ref<(string | null)[]>([]);
   const selectedPage = ref(initial.id);
   const selectedKey = ref(1);
   const device = computed(() =>
@@ -787,6 +788,22 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
           "error",
           notice.message,
         );
+      // The backend retains paths submitted before the main window starts listening.
+      let readingOpens = Promise.resolve();
+      function readPluginPackageOpens() {
+        readingOpens = readingOpens.then(async () => {
+          const paths = await call<string[]>(
+            "take_plugin_package_opens",
+            {},
+            undefined,
+            true,
+          );
+          if (paths?.length) pluginPackageQueue.value.push(...paths);
+        });
+        return readingOpens;
+      }
+      await listen("plugin-package-opened", () => void readPluginPackageOpens());
+      await readPluginPackageOpens();
     }
   }
   async function setAppSettings(next: Pick<AppSettings, "close_behavior">) {
@@ -1534,6 +1551,7 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
     setPluginEnabled,
     setPluginConnection,
     inspectPluginPackage,
+    pluginPackageQueue,
     installPluginPackage,
     removePlugin,
     draft,

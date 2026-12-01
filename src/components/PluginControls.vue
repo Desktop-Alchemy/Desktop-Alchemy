@@ -6,7 +6,7 @@ import { t, errorText } from "../i18n";
 import { ref, computed, nextTick } from "vue";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useDesktopAlchemy } from "../store";
-import type { PluginInfo, PluginPackageSummary } from "../bindings";
+import type { PluginInfo } from "../bindings";
 import { statusLabels } from "../labels";
 import AppDialog from "./AppDialog.vue";
 import AppIcon from "./AppIcon.vue";
@@ -16,10 +16,6 @@ import McpControls from "./McpControls.vue";
 
 const w = useDesktopAlchemy();
 const choosing = ref(false);
-const review = ref<{
-  path: string | null;
-  summary: PluginPackageSummary;
-} | null>(null);
 const uninstall = ref<{ id: string; name: string } | null>(null);
 const pageTarget = ref<{ plugin: PluginInfo; profileId: string } | null>(null);
 const addingPage = ref(false);
@@ -123,9 +119,8 @@ async function choose(example = false) {
             },
           ],
         });
-    if (!example && typeof path !== "string") return;
-    const summary = await w.inspectPluginPackage(path as string | null);
-    if (summary) review.value = { path: path as string | null, summary };
+    if (example || typeof path === "string")
+      w.pluginPackageQueue.push(typeof path === "string" ? path : null);
   } catch (e) {
     w.error = errorText(e);
   } finally {
@@ -134,19 +129,10 @@ async function choose(example = false) {
 }
 async function close() {
   if (busy()) return;
-  review.value = null;
   uninstall.value = null;
   pageTarget.value = null;
   await nextTick();
   trigger.value?.focus({ preventScroll: true });
-}
-async function install() {
-  if (!review.value || busy()) return;
-  const result = await w.installPluginPackage(
-    review.value.path,
-    review.value.summary.fingerprint,
-  );
-  if (result) await close();
 }
 function askUninstall(id: string, name: string) {
   trigger.value = document.activeElement as HTMLElement;
@@ -185,9 +171,6 @@ async function remove() {
   </div>
   <McpControls />
   <div class="notice">{{ t("ui.pluginsRunWithYourUserPermissions") }}</div>
-  <p v-if="choosing" role="status" class="helper">
-    {{ t("ui.checkingPluginPackage") }}
-  </p>
   <section
     v-if="!w.state.plugins.length && !missing.length"
     class="panel empty-state"
@@ -409,60 +392,6 @@ async function remove() {
       </button>
     </div>
   </AppDialog>
-  <AppDialog
-    v-if="review"
-    :title="
-      review.summary.installed_version === null
-        ? t('ui.installPlugin')
-        : t('ui.replacePlugin')
-    "
-    @close="close"
-  >
-    <dl class="plugin-summary">
-      <dt>{{ t("ui.plugin") }}</dt>
-      <dd>{{ pluginName(review.summary.manifest) }}</dd>
-      <dt>{{ t("ui.identifier") }}</dt>
-      <dd>{{ review.summary.manifest.id }}</dd>
-      <dt>{{ t("ui.version") }}</dt>
-      <dd>
-        {{
-          review.summary.installed_version
-            ? `${review.summary.installed_version} → `
-            : ""
-        }}{{ review.summary.manifest.version }}
-      </dd>
-      <dt>{{ t("ui.permissions") }}</dt>
-      <dd>
-        {{
-          review.summary.manifest.permissions.join(t("app.listSeparator")) ||
-          t("ui.none")
-        }}
-      </dd>
-      <dt>{{ t("ui.installedSize") }}</dt>
-      <dd>{{ (review.summary.total_bytes / 1024 / 1024).toFixed(1) }} MiB</dd>
-    </dl>
-    <p>
-      {{
-        review.summary.installed_version === null
-          ? t("ui.disabledByDefaultAfterInstallationEnable")
-          : t("ui.replacementStopsTheOldProcessAnd")
-      }}
-    </p>
-    <p v-if="w.error" role="alert" class="error-text">{{ w.error }}</p>
-    <div class="button-row dialog-actions">
-      <button data-cancel :disabled="busy()" @click="close">
-        {{ t("ui.cancel") }}</button
-      ><button class="primary" :disabled="busy()" @click="install">
-        {{
-          w.pending
-            ? t("ui.installing")
-            : review.summary.installed_version === null
-              ? t("ui.install")
-              : t("ui.confirmReplacement")
-        }}
-      </button>
-    </div>
-  </AppDialog>
   <AppDialog v-if="uninstall" :title="t('ui.uninstallPlugin')" @close="close">
     <p>{{ t("phrases.uninstallPlugin", { name: uninstall.name }) }}</p>
     <p class="helper">{{ t("ui.pageBindingsAreRetainedAndCan") }}</p>
@@ -476,19 +405,3 @@ async function remove() {
     </div>
   </AppDialog>
 </template>
-
-<style scoped>
-.plugin-summary {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 10px 20px;
-  font-size: 13px;
-}
-.plugin-summary dt {
-  color: var(--subtle);
-}
-.plugin-summary dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-</style>

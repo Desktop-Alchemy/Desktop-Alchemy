@@ -77,9 +77,15 @@ impl Drop for Stage {
     }
 }
 
+pub(crate) fn has_package_extension(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("m18plugin"))
+}
+
 /// Read every entry, including its CRC, with limits on actual decompressed bytes.
 fn read_package(path: &Path, output: Option<&Path>) -> Result<PluginPackageSummary> {
-    if path.extension().and_then(|s| s.to_str()) != Some("m18plugin") {
+    if !has_package_extension(path) {
         bail!(alchemy_device_api::UiFailure::new("backend.b176", "请选择 .m18plugin 插件包"));
     }
     let mut file = File::open(path)?;

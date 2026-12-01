@@ -338,7 +338,6 @@
     "localServices": "本地服务",
     "addBuiltInExample": "添加内置示例",
     "pluginsRunWithYourUserPermissions": "插件以当前用户权限运行，请仅启用可信来源。",
-    "checkingPluginPackage": "正在检查插件包…",
     "noPluginsAdded": "尚未添加插件",
     "importAnM18pluginPackageOrAdd": "导入 .m18plugin 插件包，或添加内置示例。",
     "builtInPlugin": "内置插件",

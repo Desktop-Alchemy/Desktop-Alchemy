@@ -338,7 +338,6 @@
     "localServices": "Local services",
     "addBuiltInExample": "Add built-in example",
     "pluginsRunWithYourUserPermissions": "Plugins run with your user permissions. Enable only trusted plugins.",
-    "checkingPluginPackage": "Checking plugin package…",
     "noPluginsAdded": "No plugins added",
     "importAnM18pluginPackageOrAdd": "Import an .m18plugin package or add the built-in example.",
     "builtInPlugin": "Built-in plugin",

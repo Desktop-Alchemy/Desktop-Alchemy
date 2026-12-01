@@ -26,7 +26,7 @@ These documents describe current contracts, reusable methods, and implementation
 | [Applications and launching](APPLICATIONS.md)           | AppsFolder discovery, typed targets, shortcuts, URI execution                    |
 | [Device SDK](DEVICE-SDK.md)                             | Pinned native dependencies, ABI, command mapping, receipts                       |
 | [Pages, assets, and configuration](PAGES-AND-ASSETS.md) | Page types, rendering, persistence, assets, backups                              |
-| [Plugin protocol](PLUGIN-PROTOCOL.md)                   | Packages, JSON-RPC, permissions, dynamic pages, widgets, icons, device targets   |
+| [Plugin protocol](PLUGIN-PROTOCOL.md)                   | Package installation, JSON-RPC, permissions, dynamic pages, widgets, icons, device targets |
 | [MCP](MCP.md)                                           | Local HTTP, authentication, application management, revisions, temporary control |
 | [Performance and sensors](PERFORMANCE-SENSORS.md)       | Metrics, sources, permissions, collection lifecycle                              |
 | [Hardware testing](HARDWARE-TESTING.md)                 | Physical checks, diagnostics, operation boundaries                               |

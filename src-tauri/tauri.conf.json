@@ -38,12 +38,14 @@
       "../plugins/performance/m18-performance-plugin.exe": "plugins/performance/m18-performance-plugin.exe",
       "../plugins/performance/sensors/publish/": "plugins/performance/sensors/publish/",
       "../examples/counter.m18plugin": "examples/counter.m18plugin",
+      "icons/m18plugin.ico": "icons/m18plugin.ico",
       "resources/icon-library/README.md": "icon-library/README.md"
     },
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico",
+        "installerHooks": "windows/plugin-association.nsh",
         "installMode": "currentUser",
         "displayLanguageSelector": false,
         "languages": ["SimpChinese", "English"]

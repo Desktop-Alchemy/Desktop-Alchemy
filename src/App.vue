@@ -28,6 +28,7 @@ import type {
 import { statusLabels, commandLabels, logLevelLabels } from "./labels";
 
 import PluginControls from "./components/PluginControls.vue";
+import PluginPackageInstaller from "./components/PluginPackageInstaller.vue";
 import AppDialog from "./components/AppDialog.vue";
 import ColorField from "./components/ColorField.vue";
 import type { ImageRef } from "./bindings";
@@ -1688,6 +1689,7 @@ onMounted(() => void w.init());
         "
     /></AppDialog>
   </div>
+  <PluginPackageInstaller />
   <ToastStack />
 </template>
 
