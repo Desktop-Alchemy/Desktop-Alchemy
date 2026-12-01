@@ -163,7 +163,7 @@ onBeforeUnmount(() => nameGeneration++);
         /></span>
         <div class="dock-setting-copy">
           <h2>{{ t("ui.customizeTeamsKey") }}</h2>
-          <p>{{ t("ui.whenEnabledPressingTheTeamsKey") }}</p>
+          <p>{{ t("ui.teamsKeyRetainsWindowsAction") }}</p>
         </div>
         <AppSwitch
           :model-value="binding.enabled"
@@ -189,7 +189,6 @@ onBeforeUnmount(() => nameGeneration++);
           </div>
         </div>
         <div v-if="binding.action.type !== 'launch'" class="dock-mapping-empty">
-          <p>{{ t("ui.chooseAnAppOrUrlFor") }}</p>
           <button :disabled="!w.desktop" @click="target(programTarget())">
             {{ t("ui.setAppOrUrl") }}
           </button>
@@ -256,9 +255,6 @@ onBeforeUnmount(() => nameGeneration++);
         ><span class="helper" role="status">{{ inputStatus }}</span>
       </div>
     </section>
-    <p class="dock-footnote">
-      {{ t("ui.mappingsSaveAutomaticallyAndWorkWhile") }}
-    </p>
     <AppDialog
       v-if="presets"
       :title="t('ui.chooseAppPreset')"

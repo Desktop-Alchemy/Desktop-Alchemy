@@ -14,7 +14,6 @@ export type ContentChoice = {
   provider: string;
   pluginId: string | null;
   definition: WidgetDefinition | null;
-  builtIn: boolean;
   status: string;
   description: string;
 };
@@ -101,7 +100,6 @@ export function contentCatalog(plugins: PluginInfo[]): ContentChoice[] {
     provider: t("ui.basicContent"),
     pluginId: null,
     definition: null,
-    builtIn: true,
     status: "",
     description,
   }));
@@ -113,7 +111,6 @@ export function contentCatalog(plugins: PluginInfo[]): ContentChoice[] {
         provider: pluginName(plugin.manifest),
         pluginId: plugin.manifest.id,
         definition: widget,
-        builtIn: plugin.built_in,
         status: plugin.status,
         description: widget.presentations?.length
           ? t("ui.displayFormats", {
@@ -121,9 +118,7 @@ export function contentCatalog(plugins: PluginInfo[]): ContentChoice[] {
                 .map((p) => presentationName(plugin.manifest.id, p.id, p.name))
                 .join(t("app.listSeparator")),
             })
-          : t("ui.showOnTheButton", {
-              arg0: widgetName(plugin.manifest.id, widget.id, widget.name),
-            }),
+          : "",
       });
     }
   }

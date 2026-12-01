@@ -131,7 +131,11 @@ defineExpose({ stats: () => model.value?.stats() });
         </button>
       </div>
     </div>
-    <div class="dock-model-caption" :class="{ 'is-active': pressed }">
+    <div
+      v-if="pressed || (teamsPage && w.ready)"
+      class="dock-model-caption"
+      :class="{ 'is-active': pressed }"
+    >
       <i aria-hidden="true"></i><span>{{ description }}</span>
     </div>
   </section>

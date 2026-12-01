@@ -148,10 +148,7 @@ async function remove() {
 
 <template>
   <div class="page-heading">
-    <div>
-      <p class="eyebrow">{{ t("ui.localServices") }}</p>
-      <h1>{{ t("ui.localExtensions") }}</h1>
-    </div>
+    <h1>{{ t("ui.localExtensions") }}</h1>
     <div class="button-row">
       <button
         class="secondary"
@@ -177,7 +174,6 @@ async function remove() {
   >
     <div class="empty-icon"><AppIcon name="extensions" :size="44" /></div>
     <h2>{{ t("ui.noPluginsAdded") }}</h2>
-    <p>{{ t("ui.importAnM18pluginPackageOrAdd") }}</p>
   </section>
   <section
     v-for="plugin in w.state.plugins"
@@ -191,7 +187,9 @@ async function remove() {
           <span class="version">{{ plugin.manifest.version }}</span>
         </h2>
         <p class="helper">
-          {{ plugin.built_in ? t("ui.builtInPlugin") : t("ui.installed") }} ·
+          <template v-if="plugin.built_in"
+            >{{ t("ui.builtInPlugin") }} ·
+          </template>
           {{ plugin.manifest.id }}
         </p>
       </div>
@@ -210,9 +208,6 @@ async function remove() {
         >{{ permission }}</span
       >
     </div>
-    <p v-if="plugin.manifest.icons?.length" class="helper">
-      {{ t("phrases.includedIcons", { count: plugin.manifest.icons.length }) }}
-    </p>
     <UiFailure
       v-if="plugin.error"
       :detail="plugin.error"

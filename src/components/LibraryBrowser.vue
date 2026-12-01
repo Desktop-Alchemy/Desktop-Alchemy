@@ -243,9 +243,8 @@ onMounted(() => void w.loadLibrary());
         type="search"
         :placeholder="t('ui.searchThisFolderByName')"
     /></label>
-    <p v-if="currentPlugin" class="helper">
-      {{ t("ui.pluginIcons") }} {{ currentPlugin }}
-      {{ t("ui.managedByPlugin") }}
+    <p v-if="currentPlugin && !pick" class="helper">
+      {{ t("ui.pluginFolderReadOnly") }}
     </p>
     <div v-if="w.libraryError" class="notice">
       <p role="alert">{{ w.libraryError }}</p>
@@ -295,7 +294,11 @@ onMounted(() => void w.loadLibrary());
         </button>
       </aside>
       <section class="library-main">
-        <nav class="library-breadcrumb" :aria-label="t('ui.folderPath')">
+        <nav
+          v-if="breadcrumbs.length"
+          class="library-breadcrumb"
+          :aria-label="t('ui.folderPath')"
+        >
           <button class="quiet" @click="current = null">
             {{ t("ui.imageAssets") }}</button
           ><template v-for="f in breadcrumbs" :key="f.id"
@@ -311,7 +314,9 @@ onMounted(() => void w.loadLibrary());
               ? t("ui.noStaticImagesInThisFolder")
               : currentPlugin
                 ? t("ui.noMatchingIconsInThisPlugin")
-                : t("ui.noImagesInThisFolderClick")
+                : query.trim()
+                  ? t("ui.noMatchingImages")
+                  : t("ui.noImagesInThisFolder")
           }}
         </p>
         <div class="library-grid">

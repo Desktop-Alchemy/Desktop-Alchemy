@@ -138,15 +138,14 @@ function escape(event: KeyboardEvent) {
 </script>
 <template>
   <AppDialog
-    :title="t('ui.chooseDisplayContent')"
+    :title="
+      t('phrases.keyPicker', { key: String(visual.key).padStart(2, '0') })
+    "
     wide
     class="content-picker"
     @keydown.esc.capture="escape"
     @close="emit('close')"
   >
-    <p class="content-picker-subtitle">
-      {{ t("phrases.keyPicker", { key: String(visual.key).padStart(2, "0") }) }}
-    </p>
     <div class="content-search">
       <AppIcon name="search" :size="19" />
       <input
@@ -170,17 +169,11 @@ function escape(event: KeyboardEvent) {
             <AppIcon :name="item.icon" :size="18" /><span>{{ item.name }}</span>
           </button>
         </template>
-        <p v-if="!plugins.length" class="content-category-caption">
-          {{ t("ui.noPluginContentAvailable") }}
-        </p>
       </nav>
       <section class="content-results-section" :aria-label="heading">
-        <div class="content-results-heading">
-          <h3>{{ heading }}</h3>
-          <span>{{
-            t("phrases.contentCount", { count: filtered.length })
-          }}</span>
-        </div>
+        <span v-if="filtered.length" class="content-results-count">{{
+          t("phrases.contentCount", { count: filtered.length })
+        }}</span>
         <div
           ref="results"
           role="listbox"
@@ -203,7 +196,7 @@ function escape(event: KeyboardEvent) {
                 ? `${choice.name} · ${choice.provider}`
                 : choice.name
             "
-            :aria-description="choice.description"
+            :aria-description="choice.description || undefined"
             :aria-selected="selected === choice.value"
             tabindex="-1"
             class="content-choice"
@@ -212,18 +205,16 @@ function escape(event: KeyboardEvent) {
             <ContentChoicePreview :choice="choice" :visual="visual" />
             <span class="content-choice-copy"
               ><strong>{{ choice.name }}</strong
-              ><span class="content-choice-provider"
+              ><span v-if="choice.definition" class="content-choice-provider"
                 >{{ choice.provider
-                }}<small
-                  v-if="choice.definition && choice.builtIn"
-                  class="badge"
-                  >{{ t("ui.builtIn") }}</small
-                ><small v-if="choice.status === 'error'" class="error-text">{{
+                }}<small v-if="choice.status === 'error'" class="error-text">{{
                   t("ui.error")
                 }}</small></span
-              ><span class="content-choice-description">{{
-                choice.description
-              }}</span></span
+              ><span
+                v-if="choice.description"
+                class="content-choice-description"
+                >{{ choice.description }}</span
+              ></span
             >
             <span class="content-choice-check" aria-hidden="true"
               ><AppIcon
@@ -238,13 +229,11 @@ function escape(event: KeyboardEvent) {
                 ? t("ui.noRecentlyUsedContent")
                 : t("ui.noMatchingContent")
             }}</strong>
-            <p>{{ t("ui.tryADifferentSearchOrCategory") }}</p>
           </div>
         </div>
       </section>
     </div>
     <footer class="content-picker-footer">
-      <span>{{ t("ui.chooseContentThenAdjustItsFormat") }}</span>
       <div class="button-row">
         <button data-cancel @click="emit('close')">{{ t("ui.cancel") }}</button
         ><button class="primary" :disabled="!selectedChoice" @click="confirm">

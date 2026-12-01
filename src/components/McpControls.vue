@@ -86,12 +86,7 @@ onUnmounted(() => clearInterval(poll));
 <template>
   <section class="panel mcp-panel" aria-labelledby="mcp-title">
     <div class="panel-heading">
-      <div>
-        <h2 id="mcp-title">{{ t("ui.mcpAiDeviceControl") }}</h2>
-        <p class="helper">
-          {{ t("ui.letALocalAgentSetImages") }}
-        </p>
-      </div>
+      <h2 id="mcp-title">{{ t("ui.mcpAiDeviceControl") }}</h2>
       <span class="badge" :class="state.status">{{
         {
           stopped: t("ui.off"),
@@ -154,7 +149,7 @@ onUnmounted(() => clearInterval(poll));
       </button>
     </div>
     <p class="helper">
-      {{ t("ui.agentsUseStreamableHttpWithAuthorization") }}
+      {{ t("ui.mcpAccessScope") }}
     </p>
     <p v-if="message" class="helper" role="status">{{ message }}</p>
   </section>

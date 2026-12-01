@@ -19,13 +19,6 @@ const title = computed(() =>
       ? t("ui.teamsKey")
       : t("ui.audioSettings"),
 );
-const subtitle = computed(() =>
-  props.page === "device:equalizer"
-    ? t("ui.chooseASoundPresetOrCreate")
-    : props.page === "device:teams"
-      ? t("ui.useTheTeamsKeyToOpen")
-      : t("ui.adjustPromptTonesAndMicrophoneBehavior"),
-);
 const message = ref("");
 let messageTimer: ReturnType<typeof setTimeout>;
 function applied(value = t("ui.applied")) {
@@ -47,10 +40,7 @@ onBeforeUnmount(() => clearTimeout(messageTimer));
 <template>
   <div class="dock-page">
     <div class="page-heading dock-heading">
-      <div>
-        <h1>{{ title }}</h1>
-        <p>{{ subtitle }}</p>
-      </div>
+      <h1>{{ title }}</h1>
       <div v-if="page !== 'device:teams'" class="dock-sync">
         <span v-if="w.audioDockPending" class="helper" role="status">{{
           t("ui.syncing")

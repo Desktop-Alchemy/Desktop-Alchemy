@@ -204,7 +204,7 @@ defineExpose({
       v-if="w.draft.device_settings.led_mode === 'device_default'"
       class="helper"
     >
-      {{ t("ui.theDeviceDefaultEffectIsPlayed") }}
+      {{ t("ui.staticLightingPreview") }}
     </p>
   </div>
 </template>

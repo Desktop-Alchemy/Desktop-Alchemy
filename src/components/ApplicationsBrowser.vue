@@ -109,13 +109,6 @@ onMounted(() => void w.loadApplications());
         {{ t("ui.addRegisteredApp") }}
       </button>
     </div>
-    <p class="helper applications-helper">
-      {{
-        pick
-          ? t("ui.chooseAnAppToAssignIt")
-          : t("ui.manageProgramsRegisteredAppsAndUrls")
-      }}
-    </p>
     <div v-if="w.applicationsError" class="notice">
       <p role="alert">{{ w.applicationsError }}</p>
       <button @click="w.loadApplications">{{ t("ui.retry") }}</button>

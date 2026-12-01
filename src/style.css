@@ -146,9 +146,6 @@ input[type="checkbox"]:disabled {
   max-width: 380px;
   margin-bottom: 0;
 }
-.applications-helper {
-  margin-bottom: 20px;
-}
 .applications-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -644,18 +641,6 @@ small {
   height: 100%;
   object-fit: contain;
 }
-.settings-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 18px 0 24px;
-  font-size: 18px;
-}
-.settings-brand img {
-  width: 48px;
-  height: 48px;
-  border-radius: 13px;
-}
 .app-icon {
   display: inline-block;
   vertical-align: middle;
@@ -890,15 +875,6 @@ button.select-trigger[aria-expanded="true"] {
 .device-subnav::-webkit-scrollbar {
   display: none;
 }
-.device-subnav-label {
-  flex: 0 0 auto;
-  margin-right: 7px;
-  padding-right: 14px;
-  border-right: 1px solid var(--border);
-  color: var(--subtle);
-  font-size: 10px;
-  font-weight: 650;
-}
 .device-subnav button {
   display: flex;
   align-items: center;
@@ -959,37 +935,7 @@ button.select-trigger[aria-expanded="true"] {
   margin: 0 auto;
 }
 .device-home-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 20px;
   margin: 4px 0 26px;
-}
-.device-home-heading .eyebrow {
-  margin-bottom: 7px;
-}
-.device-home-heading h1 {
-  margin-bottom: 7px;
-}
-.device-home-heading > div:first-child > p:last-child {
-  margin: 0;
-}
-.device-home-count {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  flex: 0 0 auto;
-  padding: 9px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--card);
-  color: var(--subtle);
-  font-size: 11px;
-}
-.device-home-count strong {
-  color: var(--fg);
-  font-size: 17px;
-  font-variant-numeric: tabular-nums;
 }
 .device-card-grid {
   display: grid;
@@ -1177,11 +1123,8 @@ button.device-card:focus-visible {
   color: var(--primary-text);
 }
 .device-home-empty h2 {
-  margin-bottom: 7px;
-  font-size: 15px;
-}
-.device-home-empty p {
   margin: 0;
+  font-size: 15px;
 }
 .device-profile-list {
   display: grid;
@@ -1215,16 +1158,6 @@ button.device-profile-option {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 22px;
-}
-.page-heading p:not(.eyebrow) {
-  margin-top: 8px;
-}
-.eyebrow {
-  font-size: 9px;
-  letter-spacing: 1.5px;
-  font-weight: 700;
-  color: var(--primary-text);
-  margin-bottom: 9px;
 }
 .panel {
   border: 1px solid var(--border);
@@ -2176,11 +2109,7 @@ button.connection {
   flex-direction: column;
 }
 .content-picker .panel-heading {
-  margin-bottom: 4px;
-}
-.content-picker p.content-picker-subtitle {
-  margin: 0 0 18px;
-  font-size: 12px;
+  margin-bottom: 18px;
 }
 .content-search {
   display: flex;
@@ -2252,19 +2181,9 @@ button.connection {
   min-height: 0;
   padding-left: 22px;
 }
-.content-results-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
+.content-results-count {
   margin: 4px 2px 14px;
-}
-.content-results-heading h3 {
-  margin: 0;
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-.content-results-heading > span {
+  text-align: right;
   font-size: 10px;
   color: var(--subtle);
   flex-shrink: 0;
@@ -2309,17 +2228,6 @@ button.connection {
   height: 100%;
   object-fit: cover;
 }
-.content-choice-preview > span {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-}
-.content-choice-preview small {
-  font-size: 9px;
-  max-width: 56px;
-  text-align: center;
-  overflow: hidden;
-}
 .content-choice-copy {
   display: grid;
   min-width: 0;
@@ -2338,10 +2246,6 @@ button.connection {
   gap: 7px;
   font-size: 10px;
   color: var(--subtle);
-}
-.content-choice-provider .badge {
-  padding: 2px 5px;
-  font-size: 8px;
 }
 .content-choice-description {
   font-size: 11px;
@@ -2371,23 +2275,14 @@ button.connection {
   color: var(--subtle);
   text-align: center;
 }
-.content-picker .content-picker-empty p {
-  margin: 0;
-  font-size: 12px;
-}
 .content-picker-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-end;
   border-top: 1px solid var(--border);
   padding-top: 18px;
   margin-top: 20px;
   flex-shrink: 0;
-}
-.content-picker-footer > span {
-  color: var(--subtle);
-  font-size: 10px;
 }
 @media (max-width: 1000px) {
   .content-picker-layout {

@@ -112,10 +112,7 @@ function sendAllLeds() {
 
 <template>
   <div class="page-heading">
-    <div>
-      <p class="eyebrow">HARDWARE TESTS</p>
-      <h1>{{ t("ui.hardwareTests") }}</h1>
-    </div>
+    <h1>{{ t("ui.hardwareTests") }}</h1>
     <button
       class="secondary"
       :disabled="!w.desktop || w.pending > 0"
@@ -221,9 +218,7 @@ function sendAllLeds() {
         <button class="secondary" :disabled="!w.desktop" @click="chooseAsset()">
           {{ t("ui.choosePngJpeg") }}
         </button>
-        <p class="helper asset-name">
-          {{ imageName || t("ui.noImageSelected") }}
-        </p>
+        <p v-if="imageName" class="helper asset-name">{{ imageName }}</p>
         <div class="button-row wrap">
           <button
             :disabled="
@@ -333,7 +328,7 @@ function sendAllLeds() {
         >
           {{ t("ui.chooseGifFile") }}
         </button>
-        <p class="helper asset-name">{{ gifName || t("ui.noGifSelected") }}</p>
+        <p v-if="gifName" class="helper asset-name">{{ gifName }}</p>
         <div class="button-row wrap">
           <button
             :disabled="disabled('key_gif') || !gifAsset || selectedIsPhysical"

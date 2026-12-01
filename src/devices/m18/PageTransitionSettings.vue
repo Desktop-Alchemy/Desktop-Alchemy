@@ -151,9 +151,6 @@ const disabled = computed(
         :disabled="disabled"
       />
     </label>
-    <p class="helper">
-      {{ isSlide ? t("ui.pageSlideHint") : t("ui.pageTransitionHint") }}
-    </p>
     <p v-if="error" role="alert" class="helper error">{{ error }}</p>
     <button
       v-if="error && !saved"

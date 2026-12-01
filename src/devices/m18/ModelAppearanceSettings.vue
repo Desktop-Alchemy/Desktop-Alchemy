@@ -67,7 +67,6 @@ async function save() {
 
 <template>
   <AppDialog :title="t('ui.modelBranding')" @close="close">
-    <p>{{ t("ui.usedInTheDeviceWorkspaceS") }}</p>
     <div class="model-mark-sample" :aria-label="t('ui.brandingPreview')">
       <img
         v-if="mode === 'image' && source"

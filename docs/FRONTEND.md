@@ -56,7 +56,7 @@ Components/store use shared `t()`. Translate status/navigation tables when read 
 
 Expected backend errors carry `UiFailure`/`UiMessage { key, args }` at their source and retain original Display text. Tauri returns `UiError { message, detail }`; snapshots/built-in statuses add optional `ui_message` metadata without replacing diagnostics. Unknown keys use a localized operation-failure summary and original details. Existing MCP/plugin error semantics remain unchanged.
 
-Keep ordinary UI focused on labels, essential help, empty/loading states, disabled reasons, errors, retry, and save feedback. Put implementation notes, protocol investigations, and future plans in module documentation. Label previews as configuration previews. Queue/send/SDK details belong in logs/tests. Explain unavailable brightness beside the control without exposing RGB implementation details. Persistent boot-image writes must retain their independent confirmation and power-cycle consequences. Plugin trust/permission information and example key instructions support actual user decisions.
+Follow the [interface copy guidance](../DESIGN.md#let-the-layout-explain-the-interface) for labels and essential help. Label previews as configuration previews. Queue/send/SDK details belong in logs/tests. Explain unavailable brightness beside the control without exposing RGB implementation details. Persistent boot-image writes must retain their independent confirmation and power-cycle consequences. Plugin trust/permission information and example key instructions support actual user decisions.
 
 ## Visuals and navigation
 
@@ -90,7 +90,7 @@ Use `AppSelect.vue` for ordinary single-choice settings, not new native `<select
 
 `AppIcon.vue` imports local SVGs from `icons.ts` with consistent size, `currentColor`, and regular/duotone states. Hide decorative icons from assistive technology; icon-only buttons require translated accessible names. Do not substitute emoji/Unicode geometry for UI icons. User-authored key text remains unrestricted by this UI convention.
 
-Bundle locked Manrope Variable for Latin/numbers and Noto Sans SC Variable for Chinese. No remote font CDN. Ship font/icon licenses in `licenses/`; these fonts do not replace Rust device-rendering fonts. Desktop Alchemy branding uses `src/assets/brand/logo.png` in navigation/settings/favicon. Preserve the transparent crop, lower-left probe, and tilt instead of completing the portrait. Generate native/taskbar/tray/installer icons from the same original through Tauri CLI. See [Brand Assets](../src/assets/brand/README.md). Application identifier: `dev.masterain.desktopalchemy`.
+Bundle locked Manrope Variable for Latin/numbers and Noto Sans SC Variable for Chinese. No remote font CDN. Ship font/icon licenses in `licenses/`; these fonts do not replace Rust device-rendering fonts. The title bar and favicon use `src/assets/brand/logo.png`. Preserve the transparent crop, lower-left probe, and tilt instead of completing the portrait. Generate native/taskbar/tray/installer icons from the same original through Tauri CLI. See [Brand Assets](../src/assets/brand/README.md). Application identifier: `dev.masterain.desktopalchemy`.
 
 ## Autosave and logs
 

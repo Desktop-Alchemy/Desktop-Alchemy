@@ -49,6 +49,11 @@ const factoryNames: Record<number, string> = {
     return t("ui.rock");
   },
 };
+function presetName(preset: AudioDockEqualizerPreset) {
+  return preset.factory
+    ? (factoryNames[preset.id] ?? preset.name)
+    : preset.name;
+}
 const bands = computed(() => [
   t("ui.bass"),
   t("ui.lowMids"),
@@ -221,10 +226,7 @@ async function remove() {
           :disabled="!enabled"
           @click="selectPreset(preset)"
         >
-          <span class="dock-preset-name">{{
-            factoryNames[preset.id] ?? preset.name
-          }}</span
-          ><small>{{ preset.name }}</small
+          <span class="dock-preset-name">{{ presetName(preset) }}</span
           ><AppIcon v-if="active?.id === preset.id" name="check" :size="16" />
         </button>
       </div>
@@ -262,7 +264,7 @@ async function remove() {
         <div>
           <h2>{{ t("ui.adjustSound") }}</h2>
           <p>
-            {{ active?.name ?? t("ui.currentPresetNotRead")
+            {{ active ? presetName(active) : t("ui.currentPresetNotRead")
             }}<span v-if="dirty" class="dock-draft-label">{{
               t("ui.unsavedAdjustments")
             }}</span>
@@ -300,13 +302,6 @@ async function remove() {
         ></label>
       </div>
       <div class="dock-eq-footer">
-        <p class="helper">
-          {{
-            dirty
-              ? t("ui.adjustmentsHaveNotBeenAppliedTo")
-              : t("ui.dragTheBandsToAdjustThe")
-          }}
-        </p>
         <div class="button-row">
           <button v-if="dirty" :disabled="!enabled" @click="reset">
             {{ t("ui.resetAdjustments") }}</button
@@ -360,12 +355,8 @@ async function remove() {
           /><output>{{ modalGains[index] }} dB</output></label
         >
       </div>
-      <p class="helper">
-        {{
-          destination === "new"
-            ? t("ui.saveAsANewPresetAnd")
-            : t("ui.replaceTheBandsInThisCustom")
-        }}
+      <p v-if="destination !== 'new'" class="helper">
+        {{ t("ui.replaceTheBandsInThisCustom") }}
       </p>
       <p v-if="name && nameError" class="error-text" role="alert">
         {{ nameError }}

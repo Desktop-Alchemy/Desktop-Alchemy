@@ -42,19 +42,18 @@ onBeforeUnmount(() => {
 <template>
   <span ref="element" class="content-choice-preview" aria-hidden="true">
     <img v-if="source" :src="source" alt="" />
-    <span v-else
-      ><AppIcon
-        :name="
-          choice.definition
-            ? 'extensions'
-            : choice.value === 'basic:text'
-              ? 'text'
-              : choice.value === 'basic:none'
-                ? 'none'
-                : 'image'
-        "
-        :size="23"
-      /><small>{{ choice.name }}</small></span
-    >
+    <AppIcon
+      v-else
+      :name="
+        choice.definition
+          ? 'extensions'
+          : choice.value === 'basic:text'
+            ? 'text'
+            : choice.value === 'basic:none'
+              ? 'none'
+              : 'image'
+      "
+      :size="23"
+    />
   </span>
 </template>

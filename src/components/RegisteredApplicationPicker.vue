@@ -50,10 +50,7 @@ onBeforeUnmount(() => revision++);
       <p role="alert" class="error-text">{{ error }}</p>
       <button @click="load">{{ t("ui.retry") }}</button>
     </div>
-    <template v-else
-      ><p class="helper">
-        {{ t("phrases.appCount", { count: filtered.length }) }}
-      </p>
+    <template v-else>
       <p v-if="!filtered.length" role="status">
         {{ t("ui.noMatchingRegisteredApps") }}
       </p>

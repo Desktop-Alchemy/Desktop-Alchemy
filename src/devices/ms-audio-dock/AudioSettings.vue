@@ -88,7 +88,6 @@ async function commitVolume() {
         /></span>
         <div class="dock-setting-copy">
           <h2>{{ t("ui.promptTone") }}</h2>
-          <p>{{ t("ui.playAudioPromptsForDeviceOperations") }}</p>
         </div>
         <AppSwitch
           :model-value="settings?.prompt_tone ?? null"

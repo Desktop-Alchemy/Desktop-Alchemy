@@ -153,9 +153,6 @@
 .dock-heading h1 {
   font-size: 25px;
   letter-spacing: -0.6px;
-  margin-bottom: 7px;
-}
-.dock-heading p {
   margin: 0;
 }
 .dock-sync,
@@ -308,10 +305,6 @@
   font-weight: 600;
   font-size: 13px;
 }
-.dock-preset small {
-  color: var(--subtle);
-  font-size: 11px;
-}
 .dock-preset > svg {
   position: absolute;
   top: 12px;
@@ -410,16 +403,9 @@
 }
 .dock-eq-footer {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   border-top: 1px solid var(--border);
   padding-top: 18px;
-  gap: 12px;
-}
-.dock-eq-footer p {
-  margin: 0;
-  font-size: 12px;
 }
 .dock-eq-footer .button-row {
   margin: 0;
@@ -468,11 +454,6 @@
   border-radius: 9px;
   padding: 18px;
 }
-.dock-mapping-empty p {
-  margin: 0 0 12px;
-  color: var(--subtle);
-  font-size: 12px;
-}
 .dock-mapping-body .launch-target-editor {
   max-width: 620px;
 }
@@ -520,13 +501,6 @@
   padding: 14px 24px;
   border-top: 1px solid var(--border);
   background: var(--bg);
-}
-.dock-footnote {
-  max-width: none;
-  color: var(--subtle);
-  font-size: 12px;
-  line-height: 1.8;
-  margin: 0 4px;
 }
 @media (max-width: 880px) {
   .dock-equalizer {

@@ -69,11 +69,8 @@ function closeReview() {
 <template>
   <section class="backup-controls" aria-labelledby="backup-heading">
     <h3 id="backup-heading">{{ t("ui.configurationBackup") }}</h3>
-    <p class="helper">
-      {{ t("ui.backUpImportedImagesImageFolders") }}
-    </p>
     <p v-if="w.dirty || w.sceneDirty" class="helper">
-      {{ w.saveStatus }}{{ t("ui.pageAndSceneChangesAreSaved") }}
+      {{ t("ui.backupSavesDraftsFirst") }}
     </p>
     <div class="button-row">
       <button

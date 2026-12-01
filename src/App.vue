@@ -41,7 +41,6 @@ import AppIcon from "./components/AppIcon.vue";
 import AppSwitch from "./components/AppSwitch.vue";
 import TitleBar from "./components/TitleBar.vue";
 import type { IconName } from "./icons";
-import logo from "./assets/brand/logo.png";
 type NavigationItem = { id: string; icon: IconName; label: string };
 const navigation: NavigationItem[] = [
   {
@@ -312,6 +311,16 @@ const deviceRouteTabs = ["device", "pages", "scenes", "tests"];
 const isDeviceRoute = computed(
   () => deviceRouteTabs.includes(tab.value) || tab.value.startsWith("device:"),
 );
+const bindableDevices = computed(() => {
+  const profile = w.currentProfile;
+  if (!isDeviceRoute.value || !profile || profile.device_id) return [];
+  return connectedDevices.value
+    .filter(
+      (entry) =>
+        !entry.profile && entry.descriptor.adapter_id === profile.adapter_id,
+    )
+    .map((entry) => entry.descriptor);
+});
 const showDeviceNavigation = computed(
   () =>
     hasDeviceContext.value &&
@@ -692,9 +701,6 @@ onMounted(() => void w.init());
             class="device-subnav"
             :aria-label="t('ui.deviceFeatures')"
           >
-            <span class="device-subnav-label">{{
-              t("ui.deviceFeatures")
-            }}</span>
             <button
               v-for="item in deviceNavigation"
               :key="item.id"
@@ -723,15 +729,7 @@ onMounted(() => void w.init());
             >
               <section v-if="tab === 'home'" class="device-home">
                 <div class="device-home-heading">
-                  <div>
-                    <p class="eyebrow">{{ t("ui.devices") }}</p>
-                    <h1>{{ t("ui.connectedDevices") }}</h1>
-                    <p>{{ t("ui.selectADeviceToOpenIts") }}</p>
-                  </div>
-                  <div class="device-home-count" aria-live="polite">
-                    <strong>{{ connectedDevices.length }}</strong>
-                    <span>{{ t("ui.connected2") }}</span>
-                  </div>
+                  <h1>{{ t("ui.connectedDevices") }}</h1>
                 </div>
                 <div v-if="connectedDevices.length" class="device-card-grid">
                   <button
@@ -814,7 +812,6 @@ onMounted(() => void w.init());
                     <AppIcon name="device" :size="32" weight="duotone" />
                   </span>
                   <h2>{{ t("ui.noConnectedDevices") }}</h2>
-                  <p>{{ t("ui.connectASupportedDeviceToSee") }}</p>
                 </div>
                 <details
                   v-if="savedProfiles.length"
@@ -848,7 +845,7 @@ onMounted(() => void w.init());
                 </details>
               </section>
               <p
-                v-if="w.currentProfile?.config_error"
+                v-if="isDeviceRoute && w.currentProfile?.config_error"
                 class="error-text"
                 role="alert"
               >
@@ -863,18 +860,10 @@ onMounted(() => void w.init());
                   {{ t("ui.connectASupportedDeviceToManage") }}
                 </p>
               </section>
-              <section
-                v-if="w.currentProfile && !w.currentProfile.device_id"
-                class="panel"
-              >
+              <section v-if="bindableDevices.length" class="panel">
                 <h2>{{ t("ui.linkDeviceConfiguration") }}</h2>
-                <p>{{ t("ui.selectTheDeviceThatBelongsTo") }}</p>
                 <button
-                  v-for="device in w.workspace.discovered.filter(
-                    (d) =>
-                      d.adapter_id === w.currentProfile?.adapter_id &&
-                      !w.workspace.devices.some((p) => p.device_id === d.id),
-                  )"
+                  v-for="device in bindableDevices"
                   :key="device.id"
                   @click="w.bindDevice(device.id)"
                 >
@@ -894,10 +883,7 @@ onMounted(() => void w.init());
               />
               <template v-if="tab === 'device' && w.hasDeck">
                 <div class="page-heading">
-                  <div>
-                    <p class="eyebrow">{{ t("ui.deviceControls") }}</p>
-                    <h1>{{ t("ui.deviceWorkspace") }}</h1>
-                  </div>
+                  <h1>{{ t("ui.deviceWorkspace") }}</h1>
                 </div>
                 <div class="device-layout">
                   <section class="panel live-panel">
@@ -944,10 +930,7 @@ onMounted(() => void w.init());
               <SceneAutomation v-else-if="tab === 'scenes' && w.hasDeck" />
               <template v-else-if="tab === 'pages' && w.hasDeck">
                 <div class="page-heading">
-                  <div>
-                    <p class="eyebrow">{{ t("ui.pageConfiguration") }}</p>
-                    <h1>{{ t("ui.pageEditor") }}</h1>
-                  </div>
+                  <h1>{{ t("ui.pageEditor") }}</h1>
                   <div class="button-row">
                     <span
                       class="save-status"
@@ -1066,14 +1049,8 @@ onMounted(() => void w.init());
                           maxlength="60"
                           @input="w.edit"
                         />
-                        <p>
-                          {{
-                            t(
-                              w.page.dynamic
-                                ? "ui.dynamicPageReadOnly"
-                                : "ui.clickAKeyToEditChanges",
-                            )
-                          }}
+                        <p v-if="w.page.dynamic">
+                          {{ t("ui.dynamicPageReadOnly") }}
                         </p>
                       </div>
                       <span class="badge">{{
@@ -1254,13 +1231,6 @@ onMounted(() => void w.init());
                           @change="w.edit"
                         />
                         <template v-if="baseMode === 'pattern'">
-                          <p class="helper">
-                            {{
-                              t(
-                                "ui.theBackgroundColorAppearsThroughTransparent",
-                              )
-                            }}
-                          </p>
                           <p
                             v-if="
                               w.visual.plugin_icon &&
@@ -1308,9 +1278,6 @@ onMounted(() => void w.init());
                         </template>
                       </template>
                     </template>
-                    <p v-else class="helper">
-                      {{ t("ui.theBottomPhysicalKeysSupportPage") }}
-                    </p>
                     <template v-if="w.selectedInputId"
                       ><label
                         >{{ t("ui.onPress")
@@ -1375,11 +1342,7 @@ onMounted(() => void w.init());
 
               <template v-else-if="tab === 'library'">
                 <div class="page-heading">
-                  <div>
-                    <p class="eyebrow">{{ t("ui.localResources") }}</p>
-                    <h1>{{ t("ui.library") }}</h1>
-                    <p>{{ t("ui.manageImagesAndAppsForReuse") }}</p>
-                  </div>
+                  <h1>{{ t("ui.library") }}</h1>
                 </div>
                 <div
                   class="library-tabs"
@@ -1619,9 +1582,6 @@ onMounted(() => void w.init());
       :title="t('ui.appSettings')"
       @close="showSettings = false"
     >
-      <div class="settings-brand">
-        <img :src="logo" alt="" /><strong>Desktop Alchemy</strong>
-      </div>
       <label>
         {{ t("app.language") }}
         <AppSelect
@@ -1636,7 +1596,6 @@ onMounted(() => void w.init());
           @update:model-value="w.setLanguage($event as LanguagePreference)"
         />
       </label>
-      <p v-if="!w.desktop" class="helper">{{ t("app.previewLanguage") }}</p>
       <label
         >{{ t("ui.whenClosingTheMainWindow")
         }}<AppSelect
@@ -1651,7 +1610,7 @@ onMounted(() => void w.init());
             w.setAppSettings({ close_behavior: $event as 'tray' | 'exit' })
           "
       /></label>
-      <p class="helper">
+      <p v-if="w.settings.close_behavior === 'tray'" class="helper">
         {{ t("ui.keyActionsAndDeviceControlsKeep") }}
       </p>
       <BackupControls />

@@ -133,6 +133,11 @@ async (page) => {
           return { revision: 0, folders: [], items: [] };
         if (name === "applications_snapshot") return { version: 2, items: [] };
         if (name === "widget_samples") return [];
+        if (
+          name === "module_request" &&
+          args.operation === "page_transition.get"
+        )
+          return { mode: "none", duration_ms: 300 };
         if (name === "preview_key" || name === "preview_asset")
           return fixture.preview;
         if (name === "save_config") {

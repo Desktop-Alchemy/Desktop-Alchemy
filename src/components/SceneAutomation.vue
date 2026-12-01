@@ -50,6 +50,7 @@ function add() {
   w.sceneDraft.scenes.push(s);
   selected.value = s.id;
   w.editScenes();
+  void nextTick(() => document.getElementById(`scene-${s.id}`)?.focus());
 }
 function duplicate() {
   if (!scene.value) return;
@@ -135,10 +136,7 @@ async function check() {
 </script>
 <template>
   <div class="page-heading">
-    <div>
-      <p class="eyebrow">{{ t("ui.automaticPageSwitching") }}</p>
-      <h1>{{ t("ui.sceneAutomation") }}</h1>
-    </div>
+    <h1>{{ t("ui.sceneAutomation") }}</h1>
     <div class="button-row">
       <span
         class="save-status"
@@ -178,11 +176,6 @@ async function check() {
       :label="t('ui.enableSceneAutomation')"
       @update:model-value="w.editScenes"
     />
-    <span class="hint">{{
-      w.sceneDraft.paused
-        ? t("ui.pausedResumeAutomationAfterSwitchingPages")
-        : t("ui.selectsAPageByListPriority")
-    }}</span>
     <details>
       <summary>{{ t("ui.fallbackAndPerformance") }}</summary>
       <div class="scene-global-fields">
@@ -221,7 +214,7 @@ async function check() {
     {{ w.sceneStatus.error }}
     <button @click="w.call('retry_scene')">{{ t("ui.retrySwitch") }}</button>
   </div>
-  <div class="scene-layout">
+  <div v-if="w.sceneDraft.scenes.length" class="scene-layout">
     <section class="panel scene-list">
       <div class="panel-heading">
         <h2>{{ t("ui.priority") }}</h2>
@@ -279,9 +272,6 @@ async function check() {
           </button>
         </div>
       </div>
-      <p v-if="!w.sceneDraft.scenes.length" class="hint">
-        {{ t("ui.addYourFirstSceneAndChoose") }}
-      </p>
     </section>
     <section
       v-if="scene"
@@ -396,13 +386,12 @@ async function check() {
         {{ w.sceneSaveError }}
       </p>
     </section>
-    <section v-else class="panel scene-empty">
-      <AppIcon name="clock" :size="34" />
-      <h2>{{ t("ui.letPagesFollowYourWork") }}</h2>
-      <p>{{ t("ui.switchAutomaticallyByRunningAppForeground") }}</p>
-      <button class="primary" @click="add">{{ t("ui.createScene") }}</button>
-    </section>
   </div>
+  <section v-else class="panel scene-empty">
+    <AppIcon name="clock" :size="34" />
+    <h2>{{ t("ui.noScenesYet") }}</h2>
+    <button class="primary" @click="add">{{ t("ui.createScene") }}</button>
+  </section>
   <AppDialog
     v-if="deleting"
     :title="t('ui.deleteScene')"
@@ -433,7 +422,6 @@ async function check() {
   gap: 12px;
 }
 .scene-layout .hint,
-.scene-global .hint,
 .scene-condition .hint {
   font-size: 12px;
   line-height: 1.7;

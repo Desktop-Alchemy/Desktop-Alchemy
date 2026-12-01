@@ -8,6 +8,12 @@ Separate global tasks, object-specific tasks, and work within an object. Keep gl
 
 Prioritize frequent, reversible, understandable actions. Put infrequent or high-impact options behind progressive disclosure. Development notes, protocol explanations, and speculative features belong in documentation. Wide layouts should become readable single-column layouts on narrow windows; give each scrolling region and focus scope a clear boundary.
 
+## Let the layout explain the interface
+
+Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining. Use clear control names, grouping, and selection states to communicate what users can do. Remove eyebrow labels that repeat the heading, captions that restate an adjacent control, and instructions for actions the interface already makes clear.
+
+Keep copy that changes a decision or helps someone recover, such as permission scope, a disabled reason, unsaved changes, and unexpected or irreversible consequences. Put it beside the affected control or in the relevant confirmation, and state it once. Keep accessible control names and essential status feedback.
+
 ## Use semantic visual tokens
 
 Define roles for canvas, text, secondary text, panels, emphasis, danger, success, and warnings. Components consume those roles rather than scattering color literals. Light and dark themes retain meaning and contrast.

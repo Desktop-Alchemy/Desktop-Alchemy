@@ -2,7 +2,7 @@
 
 `logo.png` is the transparent application artwork on a 1254×1254 canvas. Preserve its bottom-left peeking composition, clipped silhouette, scale, and tilt. Keep dark interior details opaque. Do not center the character, complete the cropped illustration, or alter the canvas to fill unused space.
 
-Navigation, app settings, and favicon reuse this file. Regenerate Windows window, taskbar, tray, and NSIS icons from the same source:
+The title bar and favicon use this file. Regenerate Windows window, taskbar, tray, and NSIS icons from the same source:
 
 ```powershell
 pnpm tauri icon src/assets/brand/logo.png
