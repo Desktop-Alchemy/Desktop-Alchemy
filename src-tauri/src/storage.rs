@@ -179,6 +179,21 @@ pub fn validate_device_config(c: &AppConfig, definition: &DeviceDefinition) -> R
                 "页面名称或 ID 无效"
             ))
         }
+        if let Some(dynamic) = &page.dynamic {
+            anyhow::ensure!(
+                definition.adapter_id == "mirabox.m18"
+                    && page.keys.is_empty()
+                    && page.bindings.is_empty()
+                    && page.background_asset.is_none(),
+                "Dynamic pages must use a supported device and have no saved key content"
+            );
+            crate::plugin_package::validate_id(&dynamic.plugin_id)?;
+            anyhow::ensure!(
+                crate::widgets::identifier(&dynamic.template_id),
+                "Invalid dynamic page template"
+            );
+            continue;
+        }
         let expected_keys: std::collections::BTreeSet<_> = layout
             .input_keys
             .iter()
@@ -233,7 +248,12 @@ pub fn validate_device_config(c: &AppConfig, definition: &DeviceDefinition) -> R
             }
         }
     }
-    if !c.pages.is_empty() && !ids.contains(&c.active_page) {
+    if !c.pages.is_empty()
+        && !c
+            .pages
+            .iter()
+            .any(|page| page.id == c.active_page && page.dynamic.is_none())
+    {
         bail!(alchemy_device_api::UiFailure::new(
             "backend.b227",
             "当前页面不存在"
@@ -244,8 +264,15 @@ pub fn validate_device_config(c: &AppConfig, definition: &DeviceDefinition) -> R
         .iter()
         .chain(c.pages.iter().flat_map(|p| p.bindings.iter()))
     {
-        if let KeyAction::Page { page_id } = &binding.action {
-            if !ids.contains(page_id) {
+        if let KeyAction::Page { page_id } | KeyAction::EnterDynamicPage { page_id } =
+            &binding.action
+        {
+            let dynamic = matches!(&binding.action, KeyAction::EnterDynamicPage { .. });
+            if !c
+                .pages
+                .iter()
+                .any(|page| page.id == *page_id && page.dynamic.is_some() == dynamic)
+            {
                 bail!(alchemy_device_api::UiFailure::new(
                     "backend.b228",
                     "页面跳转目标不存在"
@@ -326,10 +353,26 @@ pub fn validate_bindings(
             )),
         }
         validate_action(&binding.action, definition.supports_pages)?;
+        if matches!(binding.action, KeyAction::Plugin { .. })
+            && !matches!(binding.trigger, alchemy_device_api::InputTrigger::Press)
+        {
+            bail!("Plugin actions require a button press binding");
+        }
     }
     Ok(())
 }
 pub fn validate_action(action: &KeyAction, pages: bool) -> Result<()> {
+    if let KeyAction::Plugin {
+        plugin_id,
+        action_id,
+    } = action
+    {
+        anyhow::ensure!(
+            crate::widgets::identifier(plugin_id) && crate::widgets::identifier(action_id),
+            "Invalid plugin action reference"
+        );
+        return Ok(());
+    }
     if let Some(target) = crate::launch_service::action_target(action) {
         return crate::launch_service::validate(&target);
     }
@@ -742,6 +785,29 @@ mod tests {
         assert!(validate(&c).is_err());
         c.device_settings.led_speed = 11;
         assert!(validate(&c).is_err());
+    }
+    #[cfg(feature = "device-m18")]
+    #[test]
+    fn dynamic_page_only_persists_owner_and_navigation_target() {
+        let mut config = crate::devices::default_config();
+        let mut page = Page::new("Plugin page");
+        page.dynamic = Some(DynamicPage {
+            plugin_id: "test.dynamic".into(),
+            template_id: "default".into(),
+        });
+        config.pages[0].bindings[0].action = KeyAction::EnterDynamicPage {
+            page_id: page.id.clone(),
+        };
+        config.pages.push(page.clone());
+        let device = crate::devices::definition(crate::devices::m18::ID);
+        validate_device_config(&config, &device).unwrap();
+        let ordinary = config.active_page.clone();
+        config.active_page.clone_from(&page.id);
+        assert!(validate_device_config(&config, &device).is_err());
+        config.active_page = ordinary;
+        let visual = config.pages[0].keys[0].clone();
+        config.pages[1].keys.push(visual);
+        assert!(validate_device_config(&config, &device).is_err());
     }
     #[test]
     fn atomic_roundtrip() {

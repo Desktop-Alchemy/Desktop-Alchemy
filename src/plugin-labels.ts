@@ -1,5 +1,5 @@
-import { t } from "./i18n";
-import type { PluginManifest } from "./bindings";
+import { language, t } from "./i18n";
+import type { PluginActionDefinition, PluginManifest } from "./bindings";
 
 // Localize presentation metadata by stable IDs. Never rewrite plugin manifests.
 export function pluginName(manifest: PluginManifest): string {
@@ -7,6 +7,9 @@ export function pluginName(manifest: PluginManifest): string {
     return t("plugins.performance");
   if (manifest.id === "dev.masterain.counter") return t("plugins.counter");
   return manifest.name;
+}
+export function pluginActionName(action: PluginActionDefinition): string {
+  return action.localized_names?.[language.locale] ?? action.name;
 }
 export function widgetName(
   pluginId: string,

@@ -17,6 +17,9 @@ pub mod management;
 pub mod mcp;
 pub mod model;
 pub mod plugin_icons;
+mod plugin_actions;
+mod dynamic_grants;
+mod dynamic_page;
 pub mod plugin_package;
 pub mod plugins;
 pub mod process_lock;
@@ -123,10 +126,16 @@ mod bindings {
             WidgetSource::decl(),
             WidgetCatalog::decl(),
             Page::decl(),
+            DynamicPage::decl(),
+            DynamicGrantView::decl(),
+            DynamicPageTemplate::decl(),
             LedMode::decl(),
             DeviceSettings::decl(),
             AppConfig::decl(),
             PluginManifest::decl(),
+            PluginActionDefinition::decl(),
+            PluginPageTemplate::decl(),
+            PluginPageKey::decl(),
             PluginInfo::decl(),
             PluginPackageSummary::decl(),
             LogEntry::decl(),

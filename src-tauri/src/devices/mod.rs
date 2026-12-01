@@ -78,6 +78,7 @@ pub fn default_page(name: &str) -> Page {
     #[cfg(not(feature = "device-m18"))]
     {
         Page {
+            dynamic: None,
             bindings: vec![],
             id: uuid::Uuid::new_v4().to_string(),
             name: name.into(),

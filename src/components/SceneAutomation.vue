@@ -23,7 +23,9 @@ const scene = computed(() =>
   w.sceneDraft.scenes.find((s) => s.id === selected.value),
 );
 const pages = computed(() =>
-  w.draft.pages.map((p) => ({ value: p.id, label: p.name })),
+  w.draft.pages
+    .filter((p) => !p.dynamic)
+    .map((p) => ({ value: p.id, label: p.name })),
 );
 const drag = ref<string | null>(null);
 const deleting = ref<Scene | null>(null);
@@ -44,7 +46,7 @@ watch(
   { deep: true },
 );
 function add() {
-  const s = newScene(w.draft.pages[0].id);
+  const s = newScene(w.draft.pages.find((p) => !p.dynamic)?.id ?? "");
   w.sceneDraft.scenes.push(s);
   selected.value = s.id;
   w.editScenes();
@@ -94,7 +96,7 @@ function trigger(type: string) {
 function fallback(type: string) {
   const v: SceneFallback =
     type === "page"
-      ? { type, page_id: w.draft.pages[0].id }
+      ? { type, page_id: w.draft.pages.find((p) => !p.dynamic)?.id ?? "" }
       : type === "keep"
         ? { type }
         : { type: "return" };

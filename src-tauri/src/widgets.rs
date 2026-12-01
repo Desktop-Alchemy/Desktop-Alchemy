@@ -236,7 +236,8 @@ pub fn frame_is_current(i: &Inner, work: &Work) -> bool {
     let Some(frame) = &work.widget_frame else {
         return true;
     };
-    i.widgets.page_ready
+    !i.dynamic_pages.showing()
+        && i.widgets.page_ready
         && supports_images(i, &work.device_id)
         && running(i, &frame.binding.plugin_id)
         && i.source_epochs
@@ -457,7 +458,8 @@ impl Core {
                 }
             }
             let mut targets = vec![];
-            if i.widgets.page_ready
+            if !i.dynamic_pages.showing()
+                && i.widgets.page_ready
                 && i.snapshot
                     .selected_device
                     .as_ref()

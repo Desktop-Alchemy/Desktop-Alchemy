@@ -12,6 +12,7 @@ use tokio::sync::{broadcast, watch, Notify};
 pub enum ActivationSource {
     Manual,
     External,
+    DynamicRestore,
     Refresh,
     Reconnect,
     Scene {
@@ -49,8 +50,11 @@ struct PageImages {
 }
 pub struct Inner {
     pub presenting_pages: usize,
+    pub(crate) dynamic_pages: crate::dynamic_page::DynamicPages,
     pub module_state: serde_json::Value,
     pub analog_armed: BTreeMap<String, bool>,
+    pub(crate) plugin_presses: BTreeMap<String, Vec<crate::plugin_actions::ActionEvent>>,
+    pub(crate) plugin_binding_generation: Arc<std::sync::atomic::AtomicU64>,
     pub scene_receipts: std::collections::BTreeSet<String>,
     pub scene_repaint: bool,
     pub scene_frame_error: Option<String>,
@@ -75,6 +79,7 @@ pub struct WorkspaceServices {
     pub library: Arc<crate::library::LibraryStore>,
     pub icons: Arc<crate::plugin_icons::PluginIconStore>,
     pub applications: Arc<crate::applications::ApplicationStore>,
+    pub(crate) plugin_actions: broadcast::Sender<crate::plugin_actions::ActionEvent>,
 }
 impl std::ops::Deref for Core {
     type Target = WorkspaceServices;
@@ -99,6 +104,7 @@ pub struct Core {
     pub changed: broadcast::Sender<Snapshot>,
     pub events: broadcast::Sender<DeviceEvent>,
     pub wake: Notify,
+    pub(crate) dynamic_updates: Notify,
     pub restart: Notify,
     pub stop: watch::Sender<bool>,
 }
@@ -217,6 +223,7 @@ impl Core {
                 library: Arc::new(crate::library::LibraryStore::new(&root, &config)),
                 applications: Arc::new(crate::applications::ApplicationStore::new(&root, &config)),
                 icons: Arc::new(crate::plugin_icons::PluginIconStore::new(&root)),
+                plugin_actions: broadcast::channel(128).0,
                 root,
             })
         });
@@ -235,8 +242,11 @@ impl Core {
             action_errors,
             inner: Mutex::new(Inner {
                 presenting_pages: 0,
+                dynamic_pages: Default::default(),
                 module_state: serde_json::Value::Null,
                 analog_armed: Default::default(),
+                plugin_presses: Default::default(),
+                plugin_binding_generation: Default::default(),
                 scene_receipts: Default::default(),
                 scene_repaint: false,
                 scene_frame_error: None,
@@ -249,6 +259,7 @@ impl Core {
                     ui_message: None,
                     input_values: Default::default(),
                     active_page: config.active_page.clone(),
+                    active_dynamic_page: None,
                     connection: "disconnected".into(),
                     error: None,
                     devices: vec![],
@@ -276,6 +287,7 @@ impl Core {
             changed,
             events,
             wake: Notify::new(),
+            dynamic_updates: Notify::new(),
             restart: Notify::new(),
             stop,
         }))
@@ -644,6 +656,8 @@ impl Core {
         i.connection_epoch += 1;
         i.epoch += 1;
         i.snapshot.sdk_pid = None;
+        i.dynamic_pages.detach();
+        i.snapshot.active_dynamic_page = None;
         i.paths.clear();
         i.widgets.clear_frames();
         i.led = i.snapshot.config.device_settings.clone();
@@ -658,6 +672,7 @@ impl Core {
         i.snapshot.pressed.clear();
         i.snapshot.input_values.clear();
         i.analog_armed.clear();
+        self.cancel_plugin_presses(&mut i);
         i.module_state = serde_json::Value::Null;
         i.snapshot.last_key_press = None;
         for r in &mut i.snapshot.receipts {
@@ -777,6 +792,9 @@ impl Core {
     ) -> Result<String> {
         self.validate_command(&c)?;
         let mut i = self.inner.lock().unwrap();
+        if c.visual() && i.dynamic_pages.showing() {
+            bail!("动态页面正在使用设备屏幕");
+        }
         let receipt = Self::enqueue_locked(&mut i, c, epoch, source, None)?;
         drop(i);
         self.wake.notify_one();
@@ -1057,8 +1075,12 @@ impl Core {
             }
         }
         if let Some(id) = page_id {
+            if i.snapshot.active_page != id {
+                self.cancel_plugin_presses(&mut i);
+            }
             i.snapshot.active_page = id.into();
         }
+        i.dynamic_pages.admit_base_batch(epoch);
         i.widgets.page_ready = true;
         drop(i);
         self.wake.notify_one();
@@ -1371,8 +1393,19 @@ impl Core {
         let current = &i.snapshot.config;
         let mut next = current.clone();
         next.pages = pages;
-        if !next.pages.iter().any(|p| p.id == next.active_page) {
-            next.active_page = next.pages.first().context("至少保留一个页面")?.id.clone();
+        let ordinary = next
+            .pages
+            .iter()
+            .find(|p| p.dynamic.is_none())
+            .context("至少保留一个普通页面")?
+            .id
+            .clone();
+        if !next
+            .pages
+            .iter()
+            .any(|p| p.id == next.active_page && p.dynamic.is_none())
+        {
+            next.active_page = ordinary.clone();
         }
         for scene in &mut next.scene_settings.scenes {
             if !next.pages.iter().any(|p| p.id == scene.page_id) {
@@ -1384,10 +1417,14 @@ impl Core {
                 next.scene_settings.fallback = SceneFallback::Keep;
             }
         }
-        let runtime_page = if next.pages.iter().any(|p| p.id == i.snapshot.active_page) {
+        let runtime_page = if next
+            .pages
+            .iter()
+            .any(|p| p.id == i.snapshot.active_page && p.dynamic.is_none())
+        {
             i.snapshot.active_page.clone()
         } else {
-            next.pages[0].id.clone()
+            ordinary
         };
         self.validate_config_assets(&next)?;
         let active_changed =
@@ -1398,12 +1435,15 @@ impl Core {
                     .find(|p| p.id == i.snapshot.active_page),
             )? != serde_json::to_value(next.pages.iter().find(|p| p.id == runtime_page))?;
         self.persist(&next)?;
-        let refresh = active_changed.then(|| runtime_page.clone());
-        if active_changed {
+        i.snapshot.active_page = runtime_page.clone();
+        i.snapshot.config = next;
+        let removed_dynamic = self.reconcile_dynamic_pages(&mut i);
+        let refresh = (removed_dynamic || (active_changed && !i.dynamic_pages.showing()))
+            .then_some(runtime_page);
+        if active_changed && !i.dynamic_pages.showing() {
+            self.cancel_plugin_presses(&mut i);
             i.widgets.clear_frames();
         }
-        i.snapshot.active_page = runtime_page;
-        i.snapshot.config = next;
         i.scene_generation += 1;
         drop(i);
         self.invalidate_scene_work();
@@ -1478,7 +1518,17 @@ impl Core {
         Ok(())
     }
     pub async fn activate(self: &Arc<Self>, id: &str) -> Result<()> {
-        self.activate_from(id, ActivationSource::Manual).await
+        if self
+            .snapshot()
+            .config
+            .pages
+            .iter()
+            .any(|page| page.id == id && page.dynamic.is_some())
+        {
+            self.enter_dynamic(id, None).await
+        } else {
+            self.activate_from(id, ActivationSource::Manual).await
+        }
     }
     pub async fn activate_from(self: &Arc<Self>, id: &str, source: ActivationSource) -> Result<()> {
         if !self.supports_pages {
@@ -1488,26 +1538,37 @@ impl Core {
             )
             .into());
         }
-        let (page, epoch, guard, page_changed) = {
+        let (page, base_page_id, epoch, guard, page_changed) = {
             let mut i = self.inner.lock().unwrap();
+            let id = if matches!(source, ActivationSource::DynamicRestore) {
+                if i.dynamic_pages.showing() {
+                    return Ok(());
+                }
+                i.snapshot.active_page.clone()
+            } else {
+                id.to_owned()
+            };
+            let id = id.as_str();
             let p = i
                 .snapshot
                 .config
                 .pages
                 .iter()
-                .find(|p| p.id == id)
+                .find(|p| p.id == id && p.dynamic.is_none())
                 .cloned()
                 .ok_or_else(|| {
                     alchemy_device_api::ApiError::new(
                         alchemy_device_api::ErrorCode::NotFound,
-                        "页面不存在",
+                        "普通页面不存在",
                     )
                 })?;
-            let page_changed = id != i.snapshot.active_page
-                && !matches!(
-                    source,
-                    ActivationSource::Refresh | ActivationSource::Reconnect
-                );
+            let page_changed = matches!(source, ActivationSource::DynamicRestore)
+                || (i.dynamic_pages.showing() && matches!(source, ActivationSource::Manual))
+                || (id != i.snapshot.active_page
+                    && !matches!(
+                        source,
+                        ActivationSource::Refresh | ActivationSource::Reconnect
+                    ));
             let guard = if let ActivationSource::Scene {
                 generation,
                 source_epoch,
@@ -1531,6 +1592,22 @@ impl Core {
             } else {
                 None
             };
+            if i.dynamic_pages.showing() {
+                match source {
+                    ActivationSource::Scene { .. } => {
+                        i.snapshot.active_page = id.into();
+                        i.scene_receipts.clear();
+                        i.scene_repaint = false;
+                        i.scene_frame_error = None;
+                        drop(i);
+                        self.emit();
+                        return Ok(());
+                    }
+                    ActivationSource::Refresh | ActivationSource::Reconnect => return Ok(()),
+                    ActivationSource::External => bail!("设备正在显示动态页面"),
+                    _ => {}
+                }
+            }
             if matches!(
                 source,
                 ActivationSource::Manual | ActivationSource::External
@@ -1542,6 +1619,11 @@ impl Core {
                 }
                 self.persist(&next)?;
                 i.snapshot.config = next;
+                i.dynamic_pages.invalidate_manual();
+                if i.dynamic_pages.take_view() {
+                    i.snapshot.active_dynamic_page = None;
+                    self.cancel_plugin_presses(&mut i);
+                }
                 i.scene_generation += 1;
                 *i.source_epochs
                     .entry("scene-automation".into())
@@ -1571,10 +1653,14 @@ impl Core {
                 }
             }
             if guard.is_none() || i.snapshot.selected_device.is_none() {
+                if i.snapshot.active_page != id {
+                    self.cancel_plugin_presses(&mut i);
+                }
                 i.snapshot.active_page = id.into();
             }
-            (p, e, guard, page_changed)
+            (p, id.to_owned(), e, guard, page_changed)
         };
+        let id = base_page_id.as_str();
         let event = DeviceEvent {
             input: None,
             at: now(),
@@ -1694,29 +1780,27 @@ impl Core {
         if !self.supports_pages && !matches!(action, KeyAction::None) {
             bail!("此设备不支持页面导航")
         }
-        let s = self.snapshot();
-        let index = s
-            .config
-            .pages
-            .iter()
-            .position(|p| p.id == s.active_page)
-            .unwrap_or(0);
-        let target = match action {
-            KeyAction::None => return Ok(()),
-            KeyAction::Home => s.config.pages[0].id.clone(),
-            KeyAction::Next => s.config.pages[(index + 1) % s.config.pages.len()]
-                .id
-                .clone(),
-            KeyAction::Previous => s.config.pages
-                [(index + s.config.pages.len() - 1) % s.config.pages.len()]
-            .id
-            .clone(),
-            KeyAction::Page { page_id } => page_id,
-            KeyAction::Launch { .. } => {
-                unreachable!("launch actions returned above")
+        match action {
+            KeyAction::None => Ok(()),
+            KeyAction::Home => {
+                let snapshot = self.snapshot();
+                let page = snapshot
+                    .config
+                    .pages
+                    .iter()
+                    .find(|page| page.dynamic.is_none())
+                    .context("缺少普通主页")?;
+                self.activate_from(&page.id, ActivationSource::Manual).await
             }
-        };
-        self.activate(&target).await
+            KeyAction::Next => self.navigate_page(true).await,
+            KeyAction::Previous => self.navigate_page(false).await,
+            KeyAction::Page { page_id } => {
+                self.activate_from(&page_id, ActivationSource::Manual).await
+            }
+            KeyAction::EnterDynamicPage { page_id } => self.enter_dynamic(&page_id, None).await,
+            KeyAction::Launch { .. } => unreachable!("launch actions returned above"),
+            KeyAction::Plugin { .. } => bail!("Plugin actions require a bound device input"),
+        }
     }
     /// Keep reference-bearing temporary visuals live without persisting pixels.
     pub fn plugin_visual(&self, owner: &str, visual: KeyVisual, epoch: u64) -> Result<String> {
@@ -1731,6 +1815,9 @@ impl Core {
             data: String::new(),
         };
         let mut i = self.inner.lock().unwrap();
+        if i.dynamic_pages.showing() {
+            bail!("动态页面正在使用设备屏幕");
+        }
         if revision != self.icons.revision() {
             return Err(alchemy_device_api::ApiError::new(
                 alchemy_device_api::ErrorCode::StaleOperation,
@@ -2142,6 +2229,181 @@ mod tests {
         }
         c
     }
+    #[tokio::test]
+    async fn dynamic_canvas_enables_matching_actions_after_adapter_ack_and_restores_original_page()
+    {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        let core = connected();
+        let profile_id = core.profile_id.clone().unwrap();
+        let owner = "test.bound-actions";
+        let ordinary = core.snapshot().active_page;
+        let mut page = Page::new("Voice");
+        page.dynamic = Some(DynamicPage {
+            plugin_id: owner.into(),
+            template_id: "voice".into(),
+        });
+        let other_dynamic_pages: Vec<_> = (0..16)
+            .map(|index| {
+                let mut sibling = Page::new(&format!("Voice {}", index + 2));
+                sibling.dynamic = page.dynamic.clone();
+                sibling
+            })
+            .collect();
+        let mut pages = core.snapshot().config.pages;
+        pages.push(page.clone());
+        pages.extend(other_dynamic_pages.iter().cloned());
+        core.update_pages(pages).unwrap();
+        let manifest: PluginManifest =
+            serde_json::from_str(include_str!("../tests/fixtures/bound-action-plugin.json")).unwrap();
+        let declared = manifest.actions.clone();
+        core.inner
+            .lock()
+            .unwrap()
+            .snapshot
+            .plugins
+            .push(PluginInfo {
+                ui_message: None,
+                manifest,
+                path: String::new(),
+                status: "running".into(),
+                error: None,
+                built_in: false,
+            });
+        crate::dynamic_grants::edit(&core.root, |grants| {
+            grants.extend(
+                std::iter::once(&page)
+                    .chain(&other_dynamic_pages)
+                    .map(|slot| crate::dynamic_grants::DynamicGrant {
+                        grant_id: uuid::Uuid::new_v4(),
+                        profile_id: profile_id.clone(),
+                        page_id: slot.id.clone(),
+                        plugin_id: owner.into(),
+                        template_id: "voice".into(),
+                        auto_enter: true,
+                    }),
+            );
+        })
+        .unwrap();
+        let canvas = image::RgbImage::from_fn(320, 192, |x, y| {
+            image::Rgb([(x / 64) as u8, (y / 64) as u8, 27])
+        });
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgb8(canvas)
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        let png = STANDARD.encode(png.into_inner());
+        let frame = |page_id: &str, revision, action| {
+            serde_json::from_value(serde_json::json!({
+                "profile_id": profile_id, "page_id": page_id, "revision": revision,
+                "frame": {"type": "canvas", "png": png}, "actions": [{"key": 15, "action_id":action}],
+            }))
+            .unwrap()
+        };
+        core.publish_dynamic(owner, frame(&page.id, 1, "hang_up"), &declared)
+            .await
+            .unwrap();
+        core.enter_dynamic(&page.id, Some((owner, "test-call")))
+            .await
+            .unwrap();
+        assert!(core
+            .inner
+            .lock()
+            .unwrap()
+            .dynamic_pages
+            .action(15)
+            .is_none());
+        let batch = core.pop_batch();
+        assert_eq!(
+            batch
+                .iter()
+                .filter(|work| matches!(work.command, HardwareCommand::Refresh))
+                .count(),
+            1
+        );
+        let keys: Vec<_> = batch
+            .iter()
+            .filter_map(|work| work.image_frame.as_deref())
+            .collect();
+        assert_eq!(keys.len(), 15);
+        let pixel = image::load_from_memory(keys[14])
+            .unwrap()
+            .to_rgb8()
+            .get_pixel(0, 0)
+            .0;
+        assert_eq!(pixel, [4, 2, 27]);
+        let epoch = batch[0].page_batch.unwrap();
+        core.dynamic_batch_completed(epoch, true);
+        assert_eq!(
+            core.snapshot().active_dynamic_page.as_deref(),
+            Some(page.id.as_str())
+        );
+        assert_eq!(
+            core.inner
+                .lock()
+                .unwrap()
+                .dynamic_pages
+                .action(15)
+                .unwrap()
+                .id,
+            "hang_up"
+        );
+        core.publish_dynamic(owner, frame(&page.id, 2, "mute"), &declared)
+            .await
+            .unwrap();
+        assert!(core
+            .inner
+            .lock()
+            .unwrap()
+            .dynamic_pages
+            .action(15)
+            .is_none());
+        core.dynamic_batch_completed(epoch, true);
+        assert!(core
+            .inner
+            .lock()
+            .unwrap()
+            .dynamic_pages
+            .action(15)
+            .is_none());
+        let batch = core.pop_batch();
+        core.dynamic_batch_completed(batch[0].page_batch.unwrap(), true);
+        assert_eq!(
+            core.inner
+                .lock()
+                .unwrap()
+                .dynamic_pages
+                .action(15)
+                .unwrap()
+                .id,
+            "mute"
+        );
+        core.leave_dynamic(owner, &page.id, "test-call")
+            .await
+            .unwrap();
+        assert_eq!(core.snapshot().active_page, ordinary);
+        assert!(core.snapshot().active_dynamic_page.is_none());
+        assert!(core.inner.lock().unwrap().dynamic_pages.blocks_base_input());
+        let restored = core.pop_batch();
+        core.dynamic_batch_completed(restored[0].page_batch.unwrap(), true);
+        assert!(!core.inner.lock().unwrap().dynamic_pages.blocks_base_input());
+        assert!(core
+            .enter_dynamic(&page.id, Some((owner, "test-call")))
+            .await
+            .is_err());
+        for sibling in &other_dynamic_pages {
+            core.publish_dynamic(owner, frame(&sibling.id, 1, "mute"), &declared)
+                .await
+                .unwrap();
+        }
+        core.enter_dynamic(&page.id, None).await.unwrap();
+        let batch = core.pop_batch();
+        core.dynamic_batch_completed(batch[0].page_batch.unwrap(), true);
+        assert_eq!(
+            core.snapshot().active_dynamic_page.as_deref(),
+            Some(page.id.as_str())
+        );
+    }
+
     #[test]
     fn autosave_preserves_current_page_settings_and_temporary_control() {
         let c = connected();

@@ -79,7 +79,7 @@ impl Services {
         Ok(
             json!({"profile_id":id,"definition":core.definition(),"saved":s.config,
             "revisions":s.revisions,"runtime":{"device_id":s.selected_device,
-            "connection":s.connection,"active_page":s.active_page},
+            "connection":s.connection,"active_page":s.active_page,"active_dynamic_page":s.active_dynamic_page},
             "scene_status":core.device_manager().and_then(|m| m.scene_manager(id).ok()).map(|m|m.status())}),
         )
     }
@@ -90,8 +90,25 @@ impl Services {
         expected: Option<&str>,
     ) -> Result<Value> {
         let core = self.profile(id)?;
+        let previous = core.snapshot().config.pages;
+        for page in &pages {
+            let existing = previous.iter().find(|old| old.id == page.id);
+            anyhow::ensure!(
+                existing.and_then(|old| old.dynamic.as_ref()) == page.dynamic.as_ref(),
+                "Dynamic page ownership must be managed in Desktop Alchemy"
+            );
+        }
+        let base = revisions::revision(&previous);
         let revision = revisions::revision(&pages);
-        let refresh = core.update_pages_checked(pages, expected)?;
+        let refresh = core.update_pages_checked(pages, expected.or(Some(base.as_str())))?;
+        if previous.iter().any(|old| old.dynamic.is_some()) {
+            if let Err(error) = self.plugins.reconcile_dynamic_grants().await {
+                self.core.log(
+                    "warning",
+                    format!("Could not clean up dynamic page grants: {error}"),
+                );
+            }
+        }
         let display_error = if let Some(page) = refresh {
             core.activate_from(&page, crate::core::ActivationSource::Refresh)
                 .await
@@ -134,7 +151,8 @@ impl Services {
                 pages.retain(|p| p.id != page_id);
                 for page in &mut pages {
                     for binding in &mut page.bindings {
-                        if matches!(&binding.action, KeyAction::Page{page_id:id} if id==&page_id) {
+                        if matches!(&binding.action, KeyAction::Page{page_id:id} | KeyAction::EnterDynamicPage{page_id:id} if id==&page_id)
+                        {
                             binding.action = KeyAction::None;
                         }
                     }

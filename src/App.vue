@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pluginActionName } from "./plugin-labels";
 import UiFailure from "./components/UiFailure.vue";
 import DraftRecovery from "./components/DraftRecovery.vue";
 import { language, t, errorText } from "./i18n";
@@ -9,6 +10,8 @@ import { useDesktopAlchemy } from "./store";
 import DeviceScope from "./devices/DeviceScope.vue";
 import GenericBindings from "./devices/GenericBindings.vue";
 import SceneAutomation from "./components/SceneAutomation.vue";
+import DynamicPagePicker from "./components/DynamicPagePicker.vue";
+import DynamicPageView from "./components/DynamicPageView.vue";
 import { viewsFor } from "./devices";
 import WidgetSourceSettings from "./components/WidgetSourceSettings.vue";
 import ContentPicker from "./components/ContentPicker.vue";
@@ -84,6 +87,15 @@ const textPositions = computed(() => [
 ]);
 
 const tab = ref("home");
+const dynamicPicker = ref<{ profileId: string; pageId?: string } | null>(null);
+async function openDynamicEditor(profileId: string, pageId: string) {
+  dynamicPicker.value = null;
+  await w.selectDevice(profileId);
+  if (w.selectedProfileId !== profileId) return;
+  w.selectedPage = pageId;
+  hasDeviceContext.value = true;
+  tab.value = "pages";
+}
 const hasDeviceContext = ref(false);
 const deviceViews = computed(() =>
   w.currentProfile?.module_available === false
@@ -399,23 +411,68 @@ async function bindAndOpenDevice(profileId: string) {
 }
 const activeName = computed(
   () =>
-    w.state.config.pages.find((p) => p.id === w.state.active_page)?.name ??
-    t("ui.home"),
+    w.state.config.pages.find(
+      (p) => p.id === (w.state.active_dynamic_page ?? w.state.active_page),
+    )?.name ?? t("ui.home"),
 );
 const actionType = computed({
-  get: () => w.keyAction.type,
+  get: () => {
+    const action = w.keyAction;
+    return action.type === "plugin"
+      ? "plugin:" + action.plugin_id + ":" + action.action_id
+      : action.type;
+  },
   set: (type: string) => {
+    if (type.startsWith("plugin:")) {
+      const [, pluginId, actionId] = type.split(":");
+      w.keyAction = {
+        type: "plugin",
+        plugin_id: pluginId,
+        action_id: actionId,
+      };
+      w.edit();
+      return;
+    }
     w.keyAction =
       type === "page"
-        ? { type: "page", page_id: w.draft.pages[0].id }
-        : type === "launch"
-          ? {
-              type: "launch",
-              target: programTarget(),
-            }
-          : ({ type } as KeyAction);
+        ? {
+            type: "page",
+            page_id: w.draft.pages.find((p) => !p.dynamic)?.id ?? "",
+          }
+        : type === "enter_dynamic_page"
+          ? { type, page_id: w.draft.pages.find((p) => p.dynamic)?.id ?? "" }
+          : type === "launch"
+            ? {
+                type: "launch",
+                target: programTarget(),
+              }
+            : ({ type } as KeyAction);
     w.edit();
   },
+});
+const pluginActionOptions = computed(() => {
+  const options = w.state.plugins.flatMap(({ manifest }) =>
+    (manifest.actions ?? [])
+      .filter((action) => !action.dynamic_only)
+      .map((action) => ({
+        value: "plugin:" + manifest.id + ":" + action.id,
+        label:
+          manifest.name +
+          " · " +
+          pluginActionName(action),
+      })),
+  );
+  const action = w.keyAction;
+  if (
+    action.type === "plugin" &&
+    !options.some((option) => option.value === actionType.value)
+  ) {
+    options.push({
+      value: actionType.value,
+      label: t("ui.pluginUnavailable") + " · " + action.action_id,
+    });
+  }
+  return options;
 });
 const keyLabel = computed(() =>
   w.hasDisplay(w.selectedKey)
@@ -916,7 +973,10 @@ onMounted(() => void w.init());
                     </button>
                   </div>
                 </div>
-                <div class="editor-layout">
+                <div
+                  class="editor-layout"
+                  :class="{ 'dynamic-editor': w.page.dynamic }"
+                >
                   <aside class="page-list panel">
                     <div class="panel-heading">
                       <h2>{{ t("ui.pages") }}</h2>
@@ -924,11 +984,21 @@ onMounted(() => void w.init());
                         class="quiet"
                         :title="t('ui.createPage')"
                         :aria-label="t('ui.createPage')"
-                        @click="w.addPage"
+                        :disabled="w.draft.pages.length >= 200"
+                        @click="w.addPage()"
                       >
                         <AppIcon name="plus" :size="16" />
                       </button>
                     </div>
+                    <button
+                      class="quiet"
+                      :disabled="!w.desktop || w.draft.pages.length >= 200"
+                      @click="
+                        dynamicPicker = { profileId: w.selectedProfileId }
+                      "
+                    >
+                      {{ t("ui.createDynamicPage") }}
+                    </button>
                     <button
                       v-for="p in w.draft.pages"
                       :key="p.id"
@@ -938,13 +1008,24 @@ onMounted(() => void w.init());
                     >
                       <AppIcon name="pages" :size="16" /><span
                         >{{ p.name
-                        }}<small v-if="p.id === w.state.active_page">{{
-                          t("ui.activePage")
-                        }}</small></span
+                        }}<small v-if="p.dynamic">{{
+                          t("ui.dynamicPage")
+                        }}</small
+                        ><small
+                          v-if="
+                            p.id ===
+                            (w.state.active_dynamic_page ?? w.state.active_page)
+                          "
+                          >{{ t("ui.activePage") }}</small
+                        ></span
                       >
                     </button>
                     <div class="page-list-actions">
-                      <button class="quiet" @click="w.duplicatePage">
+                      <button
+                        class="quiet"
+                        :disabled="!!w.page.dynamic"
+                        @click="w.duplicatePage"
+                      >
                         {{ t("ui.duplicate") }}</button
                       ><button
                         class="quiet"
@@ -962,7 +1043,12 @@ onMounted(() => void w.init());
                         <AppIcon name="down" :size="14" /></button
                       ><button
                         class="quiet danger"
-                        :disabled="w.draft.pages.length < 2"
+                        :disabled="
+                          w.draft.pages.length < 2 ||
+                          (!w.page.dynamic &&
+                            w.draft.pages.filter((p) => !p.dynamic).length ===
+                              1)
+                        "
                         @click="deletePage"
                       >
                         {{ t("ui.delete2") }}
@@ -979,7 +1065,15 @@ onMounted(() => void w.init());
                           maxlength="60"
                           @input="w.edit"
                         />
-                        <p>{{ t("ui.clickAKeyToEditChanges") }}</p>
+                        <p>
+                          {{
+                            t(
+                              w.page.dynamic
+                                ? "ui.dynamicPageReadOnly"
+                                : "ui.clickAKeyToEditChanges",
+                            )
+                          }}
+                        </p>
                       </div>
                       <span class="badge">{{
                         t("phrases.keyCounts", {
@@ -992,7 +1086,20 @@ onMounted(() => void w.init());
                         })
                       }}</span>
                     </div>
+                    <DynamicPageView
+                      v-if="w.page.dynamic"
+                      :key="w.selectedProfileId + ':' + w.page.id"
+                      :profile-id="w.selectedProfileId"
+                      :page="w.page"
+                      @change-owner="
+                        dynamicPicker = {
+                          profileId: w.selectedProfileId,
+                          pageId: w.page.id,
+                        }
+                      "
+                    />
                     <component
+                      v-else
                       :is="deviceViews?.preview"
                       :key="w.selectedProfileId"
                       :page="w.page"
@@ -1001,11 +1108,11 @@ onMounted(() => void w.init());
                       :pressed="w.state.pressed"
                       @select="w.selectedKey = $event"
                     />
-                    <p class="editor-preview-label">
+                    <p v-if="!w.page.dynamic" class="editor-preview-label">
                       {{ t("ui.configurationPreview") }}
                     </p>
                   </section>
-                  <aside class="panel inspector">
+                  <aside v-if="!w.page.dynamic" class="panel inspector">
                     <div class="panel-heading">
                       <h2>{{ keyLabel }}</h2>
                       <span class="badge">{{
@@ -1215,7 +1322,13 @@ onMounted(() => void w.init());
                             { value: 'home', label: t('ui.homePage') },
                             { value: 'next', label: t('ui.nextPage') },
                             { value: 'page', label: t('ui.goToPage') },
+                            {
+                              value: 'enter_dynamic_page',
+                              label: t('ui.enterDynamicPage'),
+                              disabled: !w.draft.pages.some((p) => p.dynamic),
+                            },
                             { value: 'launch', label: t('ui.launchAppUrl') },
+                            ...pluginActionOptions,
                           ]"
                       /></label>
                       <button
@@ -1224,16 +1337,26 @@ onMounted(() => void w.init());
                       >
                         {{ t("ui.chooseFromAppPresets") }}
                       </button>
-                      <label v-if="w.keyAction.type === 'page'"
+                      <label
+                        v-if="
+                          w.keyAction.type === 'page' ||
+                          w.keyAction.type === 'enter_dynamic_page'
+                        "
                         >{{ t("ui.targetPage")
                         }}<AppSelect
                           v-model="w.keyAction.page_id"
                           :aria-label="t('ui.targetPage')"
                           :options="
-                            w.draft.pages.map((p) => ({
-                              value: p.id,
-                              label: p.name,
-                            }))
+                            w.draft.pages
+                              .filter(
+                                (p) =>
+                                  !!p.dynamic ===
+                                  (w.keyAction.type === 'enter_dynamic_page'),
+                              )
+                              .map((p) => ({
+                                value: p.id,
+                                label: p.name,
+                              }))
                           "
                           @change="w.edit"
                       /></label>
@@ -1296,7 +1419,10 @@ onMounted(() => void w.init());
                   /></KeepAlive>
                 </section>
               </template>
-              <PluginControls v-else-if="tab === 'plugins'" />
+              <PluginControls
+                v-else-if="tab === 'plugins'"
+                @open-dynamic-page="openDynamicEditor"
+              />
               <KeepAlive>
                 <component
                   :is="deviceViews?.tests"
@@ -1395,6 +1521,13 @@ onMounted(() => void w.init());
         </button>
       </div>
     </dialog>
+    <DynamicPagePicker
+      v-if="dynamicPicker"
+      :profile-id="dynamicPicker.profileId"
+      :page-id="dynamicPicker.pageId"
+      @close="dynamicPicker = null"
+      @saved="openDynamicEditor"
+    />
     <AppDialog
       v-if="bindingTarget"
       :title="t('ui.chooseConfiguration')"

@@ -78,6 +78,10 @@ An isolated diagnostics instance uses a directory-specific application lock and 
 
 Check native windows, physical tray interaction, mixed DPI, multiple monitors, and hardware output only where relevant. Browser success does not establish those behaviors. Backup restoration and plugin replacement require isolated data.
 
+## External plugins
+
+The Desktop Alchemy Discord plugin has its own source, dependencies, tests, and packaging workflow in the Desktop Alchemy Discord project. The host installs its Windows x64 `.m18plugin` through Extensions. Use the [plugin protocol](PLUGIN-PROTOCOL.md) for the shared runtime contract and the plugin project's README for Discord RPC diagnostics.
+
 ## Built-in plugins and sensors
 
 `pnpm plugins:build` builds the counter and icon-publisher examples, performance plugin, package tool, and sensor components, and produces example `.m18plugin` packages. For release output:

@@ -196,6 +196,7 @@ pub fn device_id(adapter_id: &str, local_id: &str) -> String {
 
 pub fn default_page(name: &str, definition: &DeviceDefinition) -> Page {
     Page {
+        dynamic: None,
         id: uuid::Uuid::new_v4().to_string(),
         name: name.into(),
         background_asset: None,

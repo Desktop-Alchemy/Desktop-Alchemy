@@ -112,19 +112,28 @@ fn validate_days(days: &DayFilter) -> Result<()> {
                 && days.iter().collect::<HashSet<_>>().len() == days.len() => {}
         DayFilter::Date { date }
             if NaiveDate::parse_from_str(date, "%Y-%m-%d").is_ok() && date.len() == 10 => {}
-        _ => bail!(alchemy_device_api::UiFailure::new("backend.b297", "日期或星期无效")),
+        _ => bail!(alchemy_device_api::UiFailure::new(
+            "backend.b297",
+            "日期或星期无效"
+        )),
     }
     Ok(())
 }
 pub fn validate_condition(c: &SceneCondition, depth: usize, count: &mut usize) -> Result<()> {
     *count += 1;
     if depth > 8 || *count > 128 {
-        bail!(alchemy_device_api::UiFailure::new("backend.b298", "条件最多 8 层、128 个节点"));
+        bail!(alchemy_device_api::UiFailure::new(
+            "backend.b298",
+            "条件最多 8 层、128 个节点"
+        ));
     }
     match c {
         SceneCondition::All { children } | SceneCondition::Any { children } => {
             if matches!(c, SceneCondition::Any { .. }) && children.is_empty() {
-                bail!(alchemy_device_api::UiFailure::new("backend.b299", "任一满足组不能为空"));
+                bail!(alchemy_device_api::UiFailure::new(
+                    "backend.b299",
+                    "任一满足组不能为空"
+                ));
             }
             for child in children {
                 validate_condition(child, depth + 1, count)?;
@@ -138,20 +147,29 @@ pub fn validate_condition(c: &SceneCondition, depth: usize, count: &mut usize) -
                 || value.len() > 32768
                 || value.chars().any(char::is_control)
             {
-                bail!(alchemy_device_api::UiFailure::new("backend.b300", "程序匹配值无效"));
+                bail!(alchemy_device_api::UiFailure::new(
+                    "backend.b300",
+                    "程序匹配值无效"
+                ));
             }
             match matcher {
                 ProcessMatcher::Name { value }
                     if value.contains(['/', '\\', '*', '?'])
                         || !value.to_lowercase().ends_with(".exe") =>
                 {
-                    bail!(alchemy_device_api::UiFailure::new("backend.b301", "请输入完整的 .exe 进程名"))
+                    bail!(alchemy_device_api::UiFailure::new(
+                        "backend.b301",
+                        "请输入完整的 .exe 进程名"
+                    ))
                 }
                 ProcessMatcher::Path { value }
                     if !std::path::Path::new(value).is_absolute()
                         || !value.to_lowercase().ends_with(".exe") =>
                 {
-                    bail!(alchemy_device_api::UiFailure::new("backend.b302", "请选择 .exe 的绝对路径"))
+                    bail!(alchemy_device_api::UiFailure::new(
+                        "backend.b302",
+                        "请选择 .exe 的绝对路径"
+                    ))
                 }
                 _ => {}
             }
@@ -159,7 +177,10 @@ pub fn validate_condition(c: &SceneCondition, depth: usize, count: &mut usize) -
         SceneCondition::TimeRange { days, start, end } => {
             validate_days(days)?;
             if minute(start).is_none() || minute(end).is_none() || start == end {
-                bail!(alchemy_device_api::UiFailure::new("backend.b303", "时间范围无效，起止时间不能相同"));
+                bail!(alchemy_device_api::UiFailure::new(
+                    "backend.b303",
+                    "时间范围无效，起止时间不能相同"
+                ));
             }
         }
         SceneCondition::MediaPlaying => {}
@@ -168,12 +189,18 @@ pub fn validate_condition(c: &SceneCondition, depth: usize, count: &mut usize) -
 }
 pub fn validate(settings: &SceneSettings, pages: &[crate::model::Page]) -> Result<()> {
     if !(500..=10000).contains(&settings.process_interval_ms) || settings.scenes.len() > 200 {
-        bail!(alchemy_device_api::UiFailure::new("backend.b304", "进程扫描间隔须为 500–10000 ms，场景最多 200 个"));
+        bail!(alchemy_device_api::UiFailure::new(
+            "backend.b304",
+            "进程扫描间隔须为 500–10000 ms，场景最多 200 个"
+        ));
     }
-    let exists = |id: &str| pages.iter().any(|p| p.id == id);
+    let exists = |id: &str| pages.iter().any(|p| p.id == id && p.dynamic.is_none());
     if let SceneFallback::Page { page_id } = &settings.fallback {
         if !exists(page_id) {
-            bail!(alchemy_device_api::UiFailure::new("backend.b305", "默认页面不存在"));
+            bail!(alchemy_device_api::UiFailure::new(
+                "backend.b305",
+                "默认页面不存在"
+            ));
         }
     }
     let mut ids = HashSet::new();
@@ -185,18 +212,30 @@ pub fn validate(settings: &SceneSettings, pages: &[crate::model::Page]) -> Resul
             || s.name.chars().count() > 120
             || s.name.chars().any(char::is_control)
         {
-            bail!(alchemy_device_api::UiFailure::new("backend.b306", "场景名称或 ID 无效"));
+            bail!(alchemy_device_api::UiFailure::new(
+                "backend.b306",
+                "场景名称或 ID 无效"
+            ));
         }
         if s.enabled && !exists(&s.page_id) {
-            bail!(alchemy_device_api::UiFailure::new("backend.b307", "场景目标页面不存在"));
+            bail!(alchemy_device_api::UiFailure::new(
+                "backend.b307",
+                "场景目标页面不存在"
+            ));
         }
         if s.enter_delay_ms > 60000 || s.exit_delay_ms > 60000 {
-            bail!(alchemy_device_api::UiFailure::new("backend.b308", "场景延迟须为 0–60 秒"));
+            bail!(alchemy_device_api::UiFailure::new(
+                "backend.b308",
+                "场景延迟须为 0–60 秒"
+            ));
         }
         if let SceneTrigger::Scheduled { schedule } = &s.trigger {
             validate_days(&schedule.days)?;
             if minute(&schedule.time).is_none() {
-                bail!(alchemy_device_api::UiFailure::new("backend.b309", "触发时间无效"));
+                bail!(alchemy_device_api::UiFailure::new(
+                    "backend.b309",
+                    "触发时间无效"
+                ));
             }
         }
         validate_condition(&s.condition, 1, &mut 0)?;
@@ -564,7 +603,10 @@ impl SceneManager {
         self.retry.notify_one();
     }
     fn publish(&self, mut value: SceneStatus) {
-        value.ui_message = value.error.as_ref().map(|_| UiMessage::new("errors.sceneFailed"));
+        value.ui_message = value
+            .error
+            .as_ref()
+            .map(|_| UiMessage::new("errors.sceneFailed"));
         let mut status = self.status.lock().unwrap();
         if *status != value {
             *status = value.clone();
@@ -586,7 +628,10 @@ impl SceneManager {
         }
         #[cfg(not(windows))]
         {
-            bail!(alchemy_device_api::UiFailure::new("errors.processPlatform", "仅 Windows 支持程序检测"))
+            bail!(alchemy_device_api::UiFailure::new(
+                "errors.processPlatform",
+                "仅 Windows 支持程序检测"
+            ))
         }
     }
     pub async fn check(&self, condition: SceneCondition) -> Result<ConditionTruth> {

@@ -10,6 +10,8 @@ import type { PluginInfo, PluginPackageSummary } from "../bindings";
 import { statusLabels } from "../labels";
 import AppDialog from "./AppDialog.vue";
 import AppIcon from "./AppIcon.vue";
+import AppSelect from "./AppSelect.vue";
+import DynamicPagePicker from "./DynamicPagePicker.vue";
 import McpControls from "./McpControls.vue";
 
 const w = useDesktopAlchemy();
@@ -19,19 +21,90 @@ const review = ref<{
   summary: PluginPackageSummary;
 } | null>(null);
 const uninstall = ref<{ id: string; name: string } | null>(null);
+const pageTarget = ref<{ plugin: PluginInfo; profileId: string } | null>(null);
+const addingPage = ref(false);
+const dynamicPlugin = ref<string>();
+const emit = defineEmits<{
+  openDynamicPage: [profileId: string, pageId: string];
+}>();
+function openDynamicPage(profileId: string, pageId: string) {
+  dynamicPlugin.value = undefined;
+  emit("openDynamicPage", profileId, pageId);
+}
 const missing = computed(() =>
   w.state.config.managed_plugin_ids.filter(
     (id) => !w.state.plugins.some((p) => p.manifest.id === id),
   ),
 );
 const trigger = ref<HTMLElement>();
-const busy = () => choosing.value || w.pending > 0;
+const busy = () => choosing.value || addingPage.value || w.pending > 0;
 const disabled = (plugin: PluginInfo) =>
   w.state.config.disabled_plugins.includes(plugin.manifest.id);
 function label(plugin: PluginInfo) {
   if (["running", "starting", "stopping", "error"].includes(plugin.status))
     return statusLabels[plugin.status];
   return disabled(plugin) ? t("ui.disabled") : t("ui.enabledNotRunning");
+}
+function connectionState(plugin: PluginInfo) {
+  return w.widgetSamples.find(
+    (sample) =>
+      sample.plugin_id === plugin.manifest.id &&
+      sample.data.widget_id === "connection" &&
+      sample.data.valid,
+  )?.data.value;
+}
+const authorizationLabels: Record<string, string> = {
+  Unauthorized: "ui.pluginUnauthorized",
+  Authorizing: "ui.pluginAuthorizing",
+  Authorized: "ui.pluginAuthorized",
+  Refreshing: "ui.pluginRefreshing",
+  Reauthorize: "ui.pluginReauthorize",
+  "Upgrade grant": "ui.pluginReauthorize",
+  "Authorization failed": "ui.pluginAuthorizationFailed",
+  Offline: "ui.pluginConnectionUnavailable",
+  Unavailable: "ui.pluginConnectionUnavailable",
+  Revoking: "ui.pluginRevoking",
+  "Revoke failed": "ui.pluginRevokeFailed",
+  "Storage error": "ui.pluginCredentialError",
+};
+function authorizationLabel(plugin: PluginInfo) {
+  const state = connectionState(plugin);
+  const key = state ? authorizationLabels[state] : undefined;
+  return key ? t(key) : (state ?? "");
+}
+function pageProfiles(plugin: PluginInfo) {
+  return w.workspace.devices.filter(
+    (profile) =>
+      profile.adapter_id === plugin.manifest.default_page?.adapter_id &&
+      profile.definition.supports_pages &&
+      !profile.config_error &&
+      profile.state.config.pages.length < 200,
+  );
+}
+async function offerPluginPage(plugin: PluginInfo) {
+  const profiles = pageProfiles(plugin);
+  if (busy() || !profiles.length) return;
+  trigger.value = document.activeElement as HTMLElement;
+  if (profiles.length === 1) {
+    await addPluginPage(plugin.manifest.id, profiles[0].profile_id);
+    return;
+  }
+  pageTarget.value = {
+    plugin,
+    profileId:
+      profiles.find((profile) => profile.profile_id === w.selectedProfileId)
+        ?.profile_id ?? profiles[0].profile_id,
+  };
+}
+async function addPluginPage(id: string, profileId: string) {
+  if (addingPage.value) return;
+  addingPage.value = true;
+  try {
+    await w.addPluginPage(id, profileId);
+  } finally {
+    addingPage.value = false;
+    if (pageTarget.value) await close();
+  }
 }
 async function choose(example = false) {
   if (busy()) return;
@@ -63,6 +136,7 @@ async function close() {
   if (busy()) return;
   review.value = null;
   uninstall.value = null;
+  pageTarget.value = null;
   await nextTick();
   trigger.value?.focus({ preventScroll: true });
 }
@@ -165,6 +239,59 @@ async function remove() {
       {{ t("ui.runsWhenEnabledAndReferencedBy") }}
     </p>
     <div class="button-row">
+      <template
+        v-if="
+          plugin.manifest.connection_controls && plugin.status === 'running'
+        "
+      >
+        <span v-if="authorizationLabel(plugin)" class="badge" role="status">{{
+          authorizationLabel(plugin)
+        }}</span>
+        <button
+          :disabled="
+            busy() ||
+            [
+              'Authorized',
+              'Authorizing',
+              'Refreshing',
+              'Revoking',
+              'Revoke failed',
+              'Offline',
+              'Unavailable',
+            ].includes(connectionState(plugin) ?? '')
+          "
+          @click="w.setPluginConnection(plugin.manifest.id, true)"
+        >
+          {{ t("ui.authorizePlugin", { name: pluginName(plugin.manifest) }) }}
+        </button>
+        <button
+          :disabled="
+            busy() ||
+            ['Unauthorized', 'Revoking', 'Reauthorize'].includes(
+              connectionState(plugin) ?? '',
+            )
+          "
+          @click="w.setPluginConnection(plugin.manifest.id, false)"
+        >
+          {{ t("ui.revokePluginAuthorization") }}
+        </button>
+      </template>
+      <button
+        v-if="plugin.manifest.dynamic_pages?.length"
+        :disabled="busy() || !w.desktop"
+        @click="dynamicPlugin = plugin.manifest.id"
+      >
+        {{
+          t("ui.addPluginDynamicPage", { plugin: pluginName(plugin.manifest) })
+        }}
+      </button>
+      <button
+        v-if="plugin.manifest.default_page"
+        :disabled="busy() || !w.desktop || !pageProfiles(plugin).length"
+        @click="offerPluginPage(plugin)"
+      >
+        {{ t("ui.addPluginPage", { name: plugin.manifest.default_page.name }) }}
+      </button>
       <button
         v-if="plugin.manifest.executable"
         class="primary"
@@ -226,6 +353,62 @@ async function remove() {
       {{ t("ui.uninstall") }}
     </button>
   </section>
+  <DynamicPagePicker
+    v-if="dynamicPlugin"
+    :plugin-id="dynamicPlugin"
+    @close="dynamicPlugin = undefined"
+    @saved="openDynamicPage"
+  />
+  <AppDialog
+    v-if="pageTarget"
+    :title="
+      t('ui.addPluginPage', {
+        name:
+          pageTarget.plugin.manifest.default_page?.name ??
+          pluginName(pageTarget.plugin.manifest),
+      })
+    "
+    @close="close"
+  >
+    <label>
+      {{ t("ui.pluginPageTarget") }}
+      <AppSelect
+        v-model="pageTarget.profileId"
+        :aria-label="t('ui.pluginPageTarget')"
+        :options="
+          pageProfiles(pageTarget.plugin).map((profile) => ({
+            value: profile.profile_id,
+            label: profile.name,
+          }))
+        "
+      />
+    </label>
+    <div class="button-row">
+      <button :disabled="addingPage" @click="close">
+        {{ t("ui.cancel") }}
+      </button>
+      <button
+        class="primary"
+        :disabled="
+          busy() ||
+          !pageProfiles(pageTarget.plugin).some(
+            (profile) => profile.profile_id === pageTarget?.profileId,
+          )
+        "
+        @click="
+          addPluginPage(pageTarget.plugin.manifest.id, pageTarget.profileId)
+        "
+      >
+        {{
+          t("ui.addPluginPage", {
+            name:
+              pageTarget.plugin.manifest.default_page?.name ??
+              pluginName(pageTarget.plugin.manifest),
+          })
+        }}
+      </button>
+    </div>
+  </AppDialog>
   <AppDialog
     v-if="review"
     :title="

@@ -18,6 +18,7 @@ const METADATA: [&str; 4] = [
     "applications.json",
     "app-settings.json",
 ];
+const DYNAMIC_GRANTS: &str = crate::dynamic_grants::FILE;
 const MAX_FILES: usize = 10_000;
 const MAX_TOTAL: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_JSON: u64 = 16 * 1024 * 1024;
@@ -501,6 +502,8 @@ pub fn stage(root: &Path, path: &Path, expected: &str) -> Result<()> {
 struct Journal {
     absent: Vec<String>,
     #[serde(default)]
+    reset_dynamic_grants: bool,
+    #[serde(default)]
     replaced_assets: Vec<String>,
 }
 
@@ -535,7 +538,10 @@ fn rollback(root: &Path, pending: &Path, journal: &Journal) -> Result<()> {
             copy_atomic(&original, &root.join("assets"), id)?;
         }
     }
-    for name in METADATA {
+    for name in METADATA
+        .into_iter()
+        .chain(journal.reset_dynamic_grants.then_some(DYNAMIC_GRANTS))
+    {
         if journal.absent.iter().any(|n| n == name) {
             match std::fs::remove_file(root.join(name)) {
                 Ok(()) => {}
@@ -644,8 +650,11 @@ fn apply_pending_inner(root: &Path) -> Result<Option<BackupRestoreNotice>> {
     // Preserve the original files even if an old metadata file is damaged.
     let undo = pending.join("undo");
     std::fs::create_dir_all(&undo)?;
-    let mut journal = Journal::default();
-    for name in METADATA {
+    let mut journal = Journal {
+        reset_dynamic_grants: true,
+        ..Default::default()
+    };
+    for name in METADATA.into_iter().chain([DYNAMIC_GRANTS]) {
         if root.join(name).exists() {
             let bytes = std::fs::read(root.join(name))?;
             storage::write_atomic(&undo, name, &bytes)?;
@@ -701,7 +710,7 @@ fn apply_pending_inner(root: &Path) -> Result<Option<BackupRestoreNotice>> {
         Err(_) => {
             let raw = backups.join(format!("before-import-{}", uuid::Uuid::new_v4()));
             std::fs::create_dir(&raw)?;
-            for name in METADATA {
+            for name in METADATA.into_iter().chain([DYNAMIC_GRANTS]) {
                 if undo.join(name).exists() {
                     storage::write_atomic(&raw, name, &std::fs::read(undo.join(name))?)?;
                 }
@@ -726,6 +735,7 @@ fn apply_pending_inner(root: &Path) -> Result<Option<BackupRestoreNotice>> {
         for (name, bytes) in METADATA.iter().zip(data.json()?) {
             storage::write_atomic(root, name, &bytes)?;
         }
+        storage::write_atomic(root, DYNAMIC_GRANTS, br#"{"grants":[]}"#)?;
         storage::save_json(&pending, "committed.json", &true)?;
         Ok(())
     })();
@@ -1136,7 +1146,9 @@ mod tests {
             }
             let summary = inspect(&root, &path).unwrap();
             stage(&root, &path, &summary.fingerprint).unwrap();
+            std::fs::write(root.join(DYNAMIC_GRANTS), b"previous local grants").unwrap();
             assert!(apply_pending(&root).unwrap().unwrap().restored);
+            assert!(crate::dynamic_grants::list(&root).unwrap().is_empty());
             assert_eq!(
                 BackupData::read(&root).unwrap().json().unwrap(),
                 incoming.json().unwrap()

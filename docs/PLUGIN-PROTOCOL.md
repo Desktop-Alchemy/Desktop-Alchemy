@@ -157,6 +157,27 @@ External application integrations, such as Discord/OBS state monitoring, belong 
 
 Counter code: `src-tauri/src/bin/example_plugin.rs`; manifest: `examples/counter/plugin.json`. `pnpm package` compiles/packages it; see [Development](DEVELOPMENT.md) for development copying. Inspect/install the example package in Extensions, then enable it. Key 1 increments the counter; key 2 activates the next page. Process integration tests cover initialization, subscriptions, page changes, and shutdown.
 
+## Bound plugin actions and page templates
+
+Executable packages with `actions.receive` may declare `actions` (`id`, `name`, optional `hold`). The initialization capability `bound_actions` identifies compatible hosts. The action picker saves a typed reference to the plugin and action. Only the button binding on the saved active page can start an invocation. A host notification `action.invoke` carries the plugin ID, action ID, invocation ID and phase. Tap actions receive `press`. Holds also receive `release` or `cancel` with the same invocation ID. Handle `action.cancel_all` after lag and release held operations during shutdown. The host drops an old press after its page, binding or device session changes.
+
+An optional `default_page` declares a title, target `adapter_id` and numbered keys referencing actions, packaged icons or widgets from the manifest. The host builds a fresh page for the selected profile and places it in the page editor draft. Importing the package creates no pages automatically. References remain valid to save while a plugin is disabled or missing.
+
+An action can provide `localized_names` keyed by locale, such as `zh-CN`. The host uses the action's `name` for other locales. Declare `dynamic_only: true` for actions that require a current dynamic-page frame. These actions are available to dynamic frames, and the ordinary-page editor and default-page templates use actions with ordinary bindings.
+
+Packages with `connection_controls` start when enabled so the user can open a connection without a binding. Extensions sends a `connection.set` notification with `connect: true` or `false`. A plugin can publish connection status as a `connection` widget. The notification acknowledges queueing only. The plugin owns any external authorization and session state.
+
+### Dynamic pages
+
+The host advertises `dynamic_pages_v1` in the v3 handshake. Packages declare `dynamic_pages` and `actions.receive` permissions and a `dynamic_pages` manifest array. A template has `id`, `name`, `adapter_ids`, and optional `auto_enter_description`. Users create a page with one template and authorize content and automatic entry separately. Runtime requests are limited to the calling plugin's grants.
+
+- `dynamic_pages.list {}` returns owned pages with `profile_id`, `page_id`, `template_id`, `grant_revision`, `auto_enter` and adapter layout. The host may send `dynamic_pages.changed` when available bindings change.
+- `dynamic_pages.present` takes `profile_id`, `page_id`, `grant_revision`, an increasing `revision`, `frame`, and `actions` entries containing `key` and `action_id`. A frame is `{type:"canvas",png}` or `{type:"tiles",tiles:[{key,png}]}`. Supply raw Base64 PNG bytes. M18 accepts one 320×192 canvas up to 320 KiB or 15 64×64 images up to 32 KiB each. Only displayed keys and declared action IDs are accepted.
+- `dynamic_pages.enter` and `dynamic_pages.leave` take `profile_id`, `page_id`, `grant_revision`, and `event_id`. Repeat an accepted enter with the same event ID to renew its 12-second lease. Leave closes only the matching automatic presentation. A different dynamic page currently visible on its device keeps the screen.
+- The host routes display-key callbacks as `action.invoke` with the profile, page, presentation revision and optional automatic event ID. A submitted page batch enables its matching actions after the adapter confirms successful submission. Acknowledgment does not confirm visible output.
+
+Dynamic images and actions are held in memory. The page record and navigation bindings persist, while grants stay in a machine-local file outside backups. Revoking, uninstalling, or stopping the owning process invalidates its active presentation. The host owns the original page, the physical navigation keys and the SDK queue.
+
 ## Bound display widgets
 
 The built-in Computer performance plugin uses this same protocol with ID `dev.masterain.performance`. Widget IDs include `cpu`, `memory`, `disk`, `network`, `battery`, `temperature`, `fan`, `power`, and `voltage`. Register from the current installation without persisting installation paths. Missing installed resources fail explicitly rather than falling back to development directories. The counter example remains manually started.

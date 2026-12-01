@@ -1,0 +1,50 @@
+{
+  "id": "test.bound-actions",
+  "name": "Bound actions fixture",
+  "version": "1.0.0",
+  "api_version": 3,
+  "executable": "fixture.exe",
+  "permissions": ["actions.receive", "dynamic_pages", "widgets.write"],
+  "dynamic_pages": [
+    {
+      "id": "voice",
+      "name": "Voice",
+      "adapter_ids": ["mirabox.m18"],
+      "auto_enter_description": "Open the voice page during the test event."
+    }
+  ],
+  "actions": [
+    { "id": "mute", "name": "Mute", "localized_names": { "zh-CN": "静音" } },
+    { "id": "ptt", "name": "Push to talk", "hold": true },
+    { "id": "deafen", "name": "Deafen" },
+    { "id": "hang_up", "name": "Hang up", "dynamic_only": true }
+  ],
+  "icons": [
+    { "id": "ptt", "name": "Push to talk", "path": "icons/ptt.png" }
+  ],
+  "widgets": [
+    {
+      "id": "voice",
+      "name": "Voice",
+      "default_style": {
+        "foreground": "#FFFFFF",
+        "background": "#151A28",
+        "accent": "#A5B1FF",
+        "show_progress": false
+      }
+    }
+  ],
+  "default_page": {
+    "name": "Voice",
+    "adapter_id": "mirabox.m18",
+    "keys": [
+      { "key": 3, "widget_id": "voice" },
+      { "key": 7, "action_id": "mute" },
+      { "key": 8, "action_id": "ptt", "icon_id": "ptt" },
+      { "key": 9, "action_id": "deafen" },
+      { "key": 12, "widget_id": "voice" },
+      { "key": 13, "widget_id": "voice" },
+      { "key": 14, "widget_id": "voice" }
+    ]
+  }
+}

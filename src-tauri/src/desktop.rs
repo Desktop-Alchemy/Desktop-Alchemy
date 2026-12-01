@@ -112,6 +112,10 @@ impl Preferences {
         self.edit(root, |next| next.close_behavior = settings.close_behavior)?;
         Ok(())
     }
+    pub fn save_discord_call_profile(&self, root: &Path, profile: Option<String>) -> Result<()> {
+        self.edit(root, |next| next.discord_call_profile = profile)?;
+        Ok(())
+    }
     pub fn save_model_appearance(
         &self,
         root: &Path,

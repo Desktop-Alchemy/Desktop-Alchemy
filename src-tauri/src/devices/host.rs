@@ -63,6 +63,7 @@ impl Host for Bridge {
             let _ = core.enqueue(HardwareCommand::Firmware, None);
             let runtime = core.clone();
             tauri::async_runtime::spawn(async move {
+                if runtime.reconnect_dynamic() { return; }
                 let page = runtime.snapshot().active_page;
                 if let Err(e) = runtime
                     .activate_from(&page, crate::core::ActivationSource::Reconnect)
@@ -154,11 +155,17 @@ impl Host for Bridge {
             .lock()
             .unwrap()
             .get(id)
-            .is_some_and(|(core, works)| works.iter().all(|w| core.work_is_current(w)))
+            .is_some_and(|(core, works)| {
+                works.first().and_then(|work| work.page_batch)
+                    .is_none_or(|epoch| core.dynamic_batch_current(epoch))
+                    && works.iter().all(|work| core.work_is_current(work))
+            })
     }
     fn complete(&self, id: &str, result: Result<()>) {
-        if let Some((core, works)) = self.inflight.lock().unwrap().remove(id) {
-            if works.first().is_some_and(|w| w.page_batch.is_some()) {
+        let batch = self.inflight.lock().unwrap().remove(id);
+        if let Some((core, works)) = batch {
+            let page_epoch = works.first().and_then(|work| work.page_batch);
+            if page_epoch.is_some() {
                 let mut inner = core.inner.lock().unwrap();
                 inner.presenting_pages = inner.presenting_pages.saturating_sub(1);
             }
@@ -196,6 +203,9 @@ impl Host for Bridge {
                 }
             }
             core.receipts(updates);
+            if let Some(epoch) = page_epoch {
+                core.dynamic_batch_completed(epoch, result.is_ok());
+            }
         }
     }
     fn connection_current(&self, token: &Connection) -> bool {
@@ -275,6 +285,7 @@ impl Host for Bridge {
         if let Ok(m) = self.manager() {
             for runtime in m.runtimes_for(&self.adapter_id) {
                 runtime.core.tick_led_effect();
+                runtime.core.expire_dynamic();
             }
         }
     }

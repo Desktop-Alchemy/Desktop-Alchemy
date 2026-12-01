@@ -452,12 +452,23 @@ pub struct DeviceDefinition {
 #[derive(Clone, Debug, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum KeyAction {
-    Launch { target: LaunchTarget },
+    Launch {
+        target: LaunchTarget,
+    },
+    Plugin {
+        plugin_id: String,
+        action_id: String,
+    },
     None,
     Previous,
     Home,
     Next,
-    Page { page_id: String },
+    Page {
+        page_id: String,
+    },
+    EnterDynamicPage {
+        page_id: String,
+    },
 }
 
 #[derive(
@@ -475,6 +486,7 @@ pub struct AppSettings {
     pub language: LanguagePreference,
     pub close_behavior: CloseBehavior,
     pub model_appearances: BTreeMap<String, ModelAppearance>,
+    pub discord_call_profile: Option<String>,
 }
 
 #[derive(
@@ -1003,6 +1015,9 @@ pub struct WidgetSample {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Page {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub dynamic: Option<DynamicPage>,
     #[serde(default)]
     pub bindings: Vec<crate::ControlBinding>,
     pub id: String,
@@ -1010,10 +1025,25 @@ pub struct Page {
     pub keys: Vec<KeyVisual>,
     pub background_asset: Option<String>,
 }
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DynamicPage {
+    pub plugin_id: String,
+    pub template_id: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct DynamicGrantView {
+    pub page_id: String,
+    pub content: bool,
+    pub auto_enter: bool,
+}
+
 impl Page {
     pub fn new(name: &str) -> Self {
         Self {
             bindings: vec![],
+            dynamic: None,
             id: uuid::Uuid::new_v4().to_string(),
             name: name.into(),
             keys: vec![],
@@ -1123,6 +1153,58 @@ pub struct PluginManifest {
     pub widgets: Vec<WidgetDefinition>,
     #[serde(default)]
     pub icons: Vec<PluginIconDefinition>,
+    #[serde(default)]
+    pub actions: Vec<PluginActionDefinition>,
+    #[serde(default)]
+    pub connection_controls: bool,
+    #[serde(default)]
+    pub default_page: Option<PluginPageTemplate>,
+    #[serde(default)]
+    pub dynamic_pages: Vec<DynamicPageTemplate>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DynamicPageTemplate {
+    pub id: String,
+    pub name: String,
+    pub adapter_ids: Vec<String>,
+    #[serde(default)]
+    pub auto_enter_description: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct PluginActionDefinition {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub localized_names: BTreeMap<String, String>,
+    #[serde(default)]
+    pub hold: bool,
+    #[serde(default)]
+    pub dynamic_only: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct PluginPageTemplate {
+    pub name: String,
+    pub adapter_id: String,
+    pub keys: Vec<PluginPageKey>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct PluginPageKey {
+    pub key: u8,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub icon_id: Option<String>,
+    #[serde(default)]
+    pub action_id: Option<String>,
+    #[serde(default)]
+    pub widget_id: Option<String>,
+    #[serde(default)]
+    pub background: Option<String>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct PluginInfo {
@@ -1162,6 +1244,8 @@ pub struct CommandReceipt {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Snapshot {
+    #[serde(default)]
+    pub active_dynamic_page: Option<String>,
     #[serde(default)]
     pub revisions: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

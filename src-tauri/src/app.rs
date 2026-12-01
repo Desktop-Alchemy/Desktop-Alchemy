@@ -8,6 +8,7 @@ use crate::{
     plugins::PluginManager,
     render, storage,
 };
+use anyhow::Context;
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
@@ -93,6 +94,25 @@ fn create_page(s: State<AppState>, profile_id: String, name: String) -> Reply<Pa
         .get()
         .map(|a| a.new_page(&name))
         .unwrap_or_else(|| alchemy_device_api::default_page(&name, &core.definition())))
+}
+#[tauri::command]
+fn create_plugin_page(s: State<AppState>, profile_id: String, plugin_id: String) -> Reply<Page> {
+    let core = s.devices.profile(&profile_id).map_err(err)?;
+    let plugin = s
+        .core
+        .snapshot()
+        .plugins
+        .into_iter()
+        .find(|p| p.manifest.id == plugin_id)
+        .ok_or_else(|| err(anyhow::anyhow!("Plugin is unavailable")))?;
+    crate::plugin_actions::default_page(&core, &plugin.manifest).map_err(err)
+}
+#[tauri::command]
+async fn plugin_connection(s: State<'_, AppState>, id: String, connect: bool) -> Reply<()> {
+    s.plugins
+        .connection_command(&id, connect)
+        .await
+        .map_err(err)
 }
 #[tauri::command]
 fn scene_status(s: State<AppState>, profile_id: String) -> Reply<SceneStatus> {
@@ -291,6 +311,127 @@ fn set_app_settings(
 ) -> Reply<()> {
     desktop.save(&s.core.root, settings).map_err(err)
 }
+#[tauri::command]
+fn dynamic_page_grants(s: State<AppState>, profile_id: String) -> Reply<Vec<DynamicGrantView>> {
+    s.plugins.dynamic_grants(&profile_id).map_err(err)
+}
+
+#[tauri::command]
+async fn set_dynamic_page_grant(
+    s: State<'_, AppState>,
+    profile_id: String,
+    page_id: String,
+    owner: DynamicPage,
+    content: bool,
+    auto_enter: bool,
+) -> Reply<()> {
+    s.plugins
+        .set_dynamic_grant(&profile_id, &page_id, &owner, content, auto_enter)
+        .await
+        .map_err(err)
+}
+
+#[tauri::command]
+fn preview_dynamic_page(
+    s: State<AppState>,
+    profile_id: String,
+    page_id: String,
+) -> Reply<Vec<(u8, String)>> {
+    let core = s.devices.profile(&profile_id).map_err(err)?;
+    Ok(core.dynamic_preview(&page_id))
+}
+
+#[tauri::command]
+async fn save_dynamic_page(
+    s: State<'_, AppState>,
+    profile_id: String,
+    page_id: Option<String>,
+    owner: DynamicPage,
+    expected_revision: String,
+) -> Reply<Page> {
+    let core = s.devices.profile(&profile_id).map_err(err)?;
+    let mut pages = core.snapshot().config.pages;
+    crate::revisions::check(Some(&expected_revision), &pages).map_err(err)?;
+    let plugin = s
+        .core
+        .snapshot()
+        .plugins
+        .into_iter()
+        .find(|plugin| plugin.manifest.id == owner.plugin_id)
+        .context("Plugin is unavailable")
+        .map_err(err)?;
+    let template = plugin
+        .manifest
+        .dynamic_pages
+        .iter()
+        .find(|template| {
+            template.id == owner.template_id && template.adapter_ids.contains(&core.adapter_id)
+        })
+        .context("Dynamic page template is unavailable for this device")
+        .map_err(err)?;
+    let page = if let Some(id) = &page_id {
+        let existing = pages
+            .iter_mut()
+            .find(|page| page.id == *id && page.dynamic.is_some())
+            .context("Dynamic page not found")
+            .map_err(err)?;
+        existing.dynamic = Some(owner.clone());
+        existing.clone()
+    } else {
+        let mut page = Page::new(&template.name);
+        page.dynamic = Some(owner.clone());
+        pages.push(page.clone());
+        page
+    };
+    let refresh = s
+        .plugins
+        .commit_dynamic_assignment(&profile_id, page_id.as_deref(), &owner, || {
+            core.update_pages_checked(pages, Some(&expected_revision))
+        })
+        .await
+        .map_err(err)?;
+    if let Some(page_id) = refresh {
+        if let Err(error) = core
+            .activate_from(&page_id, crate::core::ActivationSource::Refresh)
+            .await
+        {
+            s.core
+                .log("warning", format!("Could not refresh device page: {error}"));
+        }
+    }
+    Ok(page)
+}
+
+// Convert the 0.2.0 host preference even when its plugin is currently absent.
+fn migrate_discord_dynamic_page(
+    root: &Path,
+    desktop: &DesktopState,
+    devices: &crate::devices::DeviceManager,
+) -> anyhow::Result<()> {
+    let Some(id) = desktop.settings()?.discord_call_profile else {
+        return Ok(());
+    };
+    if let Ok(core) = devices.profile(&id) {
+        if core.adapter_id == "mirabox.m18" && core.profile_error.is_none() {
+            let owner = DynamicPage {
+                plugin_id: "dev.desktopalchemy.discord".into(),
+                template_id: "discord".into(),
+            };
+            let mut pages = core.snapshot().config.pages;
+            if !pages
+                .iter()
+                .any(|page| page.dynamic.as_ref() == Some(&owner))
+            {
+                let mut page = Page::new("Discord");
+                page.dynamic = Some(owner);
+                pages.push(page);
+                core.update_pages(pages)?;
+            }
+        }
+    }
+    desktop.save_discord_call_profile(root, None)
+}
+
 #[tauri::command]
 fn set_model_appearance(
     s: State<AppState>,
@@ -760,7 +901,11 @@ pub fn run() {
             });
             // Per-device scene managers are started by DeviceManager. Global manager serves condition inspection only.
             if let Some(note) = &restore_note { core.log(if note.restored { "info" } else { "error" }, &note.message); }
-            app.manage(DesktopState::new(&root, instance));
+            let desktop = DesktopState::new(&root, instance);
+            if let Err(error) = migrate_discord_dynamic_page(&root, &desktop, &devices) {
+                core.log("warning", format!("Could not migrate the Discord dynamic page: {error}"));
+            }
+            app.manage(desktop);
             app.manage(crate::tray_panel::TrayPanelHost::default());
             let plugins = PluginManager::new(core.clone());
             let plugin_resources = if cfg!(debug_assertions) {
@@ -867,7 +1012,7 @@ pub fn run() {
             }
         })
         .invoke_handler({
-            let handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![ui_language,set_ui_language,module_request,create_page,set_capability_enabled,discover_widget_sources,release_widget_discovery,enable_hardware_sensors,tray_panel_ready,tray_action,dismiss_tray,scene_status,save_scenes,pause_scenes,retry_scene,running_programs,check_scene_condition,widget_samples,set_plugin_enabled,snapshot,device_snapshot,bind_device,save_config,activate_page,show_brightness_test,hardware,set_led_settings,retry_connection,set_theme,import_asset,preview_key,preview_asset,verify_capability,export_report,inspect_plugin_package,install_plugin_package,remove_plugin,inspect_example,install_example,mcp_status,configure_mcp,mcp_token,reset_mcp_token,app_settings,set_app_settings,set_model_appearance,frontend_ready,show_window,confirm_exit,library_snapshot,library_edit,library_import,library_thumbnail,image_thumbnail,test_launch_target,save_input_bindings,registered_application_icon,choose_program,resolve_shortcut,registered_applications,applications_snapshot,applications_edit,export_backup,inspect_backup,import_backup,backup_restore_notice];
+            let handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![ui_language,set_ui_language,module_request,create_page,create_plugin_page,plugin_connection,set_capability_enabled,discover_widget_sources,release_widget_discovery,enable_hardware_sensors,tray_panel_ready,tray_action,dismiss_tray,scene_status,save_scenes,pause_scenes,retry_scene,running_programs,check_scene_condition,widget_samples,set_plugin_enabled,snapshot,device_snapshot,bind_device,save_config,activate_page,show_brightness_test,hardware,set_led_settings,retry_connection,set_theme,import_asset,preview_key,preview_asset,verify_capability,export_report,inspect_plugin_package,install_plugin_package,remove_plugin,inspect_example,install_example,mcp_status,configure_mcp,mcp_token,reset_mcp_token,app_settings,set_app_settings,dynamic_page_grants,set_dynamic_page_grant,preview_dynamic_page,save_dynamic_page,set_model_appearance,frontend_ready,show_window,confirm_exit,library_snapshot,library_edit,library_import,library_thumbnail,image_thumbnail,test_launch_target,save_input_bindings,registered_application_icon,choose_program,resolve_shortcut,registered_applications,applications_snapshot,applications_edit,export_backup,inspect_backup,import_backup,backup_restore_notice];
             move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
                 if !crate::tray_panel::allows_command(invoke.message.webview().label(), invoke.message.command()) {
                     invoke.resolver.reject(UiError::localized("errors.trayCommandDenied", "托盘面板不允许调用此接口"));

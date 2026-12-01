@@ -21,6 +21,7 @@ pub fn layout() -> DeviceLayout {
 }
 pub fn new_page(name: &str) -> Page {
     Page {
+        dynamic: None,
         bindings: (1..=18)
             .map(|key| ControlBinding {
                 control_id: key.to_string(),

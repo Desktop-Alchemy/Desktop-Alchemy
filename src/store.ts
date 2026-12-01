@@ -33,6 +33,8 @@ import type {
   DeviceSettings,
   KeyVisual,
   KeyAction,
+  DynamicPage,
+  DynamicGrantView,
   WidgetSample,
   WidgetCatalog,
   Page,
@@ -225,6 +227,7 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
     revisions: {},
     input_values: {},
     active_page: initial.id,
+    active_dynamic_page: null,
     connection: "disconnected",
     error: null,
     devices: [],
@@ -446,6 +449,7 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
     language: "system",
     close_behavior: "tray",
     model_appearances: {},
+    discord_call_profile: null,
   });
   const modelAppearance = computed<ModelAppearance>(
     () =>
@@ -763,6 +767,7 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
         settings.value = {
           ...appSettings,
           model_appearances: appSettings.model_appearances ?? {},
+          discord_call_profile: appSettings.discord_call_profile ?? null,
         };
       const notice = await call<BackupRestoreNotice | null>(
         "backup_restore_notice",
@@ -1290,6 +1295,7 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
   }
   async function addPage() {
     const profileId = selectedProfileId.value;
+    if (draft.value.pages.length >= 200) return;
     const p = desktop.value
       ? await targetCall<Page>(
           profileId,
@@ -1301,12 +1307,114 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
           t("ui.page", { arg0: draft.value.pages.length + 1 }),
           currentProfile.value?.definition,
         );
-    if (!p || selectedProfileId.value !== profileId) return;
+    if (
+      !p ||
+      selectedProfileId.value !== profileId ||
+      draft.value.pages.length >= 200
+    )
+      return;
     draft.value.pages.push(p);
     selectedPage.value = p.id;
     edit();
   }
+  async function saveDynamicPage(
+    profileId: string,
+    owner: DynamicPage,
+    pageId: string | null = null,
+  ) {
+    if (!desktop.value || !(await flushSave())) return undefined;
+    const profile = await call<Snapshot>(
+      "device_snapshot",
+      { profileId },
+      undefined,
+      true,
+    );
+    const expectedRevision = profile?.revisions?.pages;
+    if (!expectedRevision) return undefined;
+    const saved = await call<Page>("save_dynamic_page", {
+      profileId,
+      owner,
+      pageId,
+      expectedRevision,
+    });
+    if (saved && selectedProfileId.value === profileId && !dirty.value) {
+      const snapshot = await call<Snapshot>(
+        "device_snapshot",
+        { profileId },
+        undefined,
+        true,
+      );
+      if (snapshot && selectedProfileId.value === profileId && !dirty.value) {
+        receive(snapshot);
+        selectedPage.value = saved.id;
+      }
+    }
+    return saved;
+  }
+  function getDynamicGrants(profileId: string) {
+    return call<DynamicGrantView[]>(
+      "dynamic_page_grants",
+      { profileId },
+      undefined,
+      true,
+    );
+  }
+  function setDynamicGrant(
+    profileId: string,
+    pageId: string,
+    owner: DynamicPage,
+    content: boolean,
+    autoEnter: boolean,
+  ) {
+    return call<null>("set_dynamic_page_grant", {
+      profileId,
+      pageId,
+      owner,
+      content,
+      autoEnter,
+    });
+  }
+  function previewDynamicPage(profileId: string, pageId: string) {
+    return call<[number, string][]>(
+      "preview_dynamic_page",
+      { profileId, pageId },
+      undefined,
+      true,
+    );
+  }
+  async function addPluginPage(pluginId: string, profileId: string) {
+    await selectDevice(profileId);
+    const profile = currentProfile.value;
+    if (
+      !profile ||
+      selectedProfileId.value !== profileId ||
+      draft.value.pages.length >= 200
+    )
+      return false;
+    const page = await targetCall<Page>(
+      profileId,
+      profile.device_id,
+      "create_plugin_page",
+      { pluginId },
+    );
+    if (
+      !page ||
+      selectedProfileId.value !== profileId ||
+      draft.value.pages.length >= 200
+    )
+      return false;
+    draft.value.pages.push(page);
+    selectedPage.value = page.id;
+    edit();
+    const saved = await flushPages();
+    if (saved)
+      notify(
+        t("ui.pluginPageAdded", { name: page.name, device: profile.name }),
+      );
+    return saved;
+  }
   function duplicatePage() {
+    if (page.value.dynamic) return;
     const p = clone(page.value);
     p.id = crypto.randomUUID();
     p.name = t("ui.copy", { arg0: p.name });
@@ -1324,17 +1432,27 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
     }
   }
   function deletePage() {
-    if (draft.value.pages.length < 2) return;
+    if (
+      draft.value.pages.length < 2 ||
+      (!page.value.dynamic &&
+        draft.value.pages.filter((p) => !p.dynamic).length === 1)
+    )
+      return;
     const id = page.value.id;
     draft.value.pages = draft.value.pages.filter((p) => p.id !== id);
     for (const binding of [
       ...draft.value.bindings,
       ...draft.value.pages.flatMap((p) => p.bindings),
     ])
-      if (binding.action.type === "page" && binding.action.page_id === id)
+      if (
+        (binding.action.type === "page" ||
+          binding.action.type === "enter_dynamic_page") &&
+        binding.action.page_id === id
+      )
         binding.action = { type: "none" };
     if (draft.value.active_page === id)
-      draft.value.active_page = draft.value.pages[0]?.id ?? "";
+      draft.value.active_page =
+        draft.value.pages.find((p) => !p.dynamic)?.id ?? "";
     selectedPage.value = draft.value.pages[0]?.id ?? "";
     edit();
   }
@@ -1364,6 +1482,9 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
   }
   async function setPluginEnabled(id: string, enabled: boolean) {
     return call<null>("set_plugin_enabled", { id, enabled });
+  }
+  async function setPluginConnection(id: string, connect: boolean) {
+    return call<null>("plugin_connection", { id, connect });
   }
   async function preview(v: KeyVisual) {
     if (!desktop.value) return undefined;
@@ -1411,6 +1532,7 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
     widgetPresentation,
     widgetDisplayStatus,
     setPluginEnabled,
+    setPluginConnection,
     inspectPluginPackage,
     installPluginPackage,
     removePlugin,
@@ -1470,6 +1592,11 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
     setLedSettings,
     edit,
     addPage,
+    addPluginPage,
+    saveDynamicPage,
+    getDynamicGrants,
+    setDynamicGrant,
+    previewDynamicPage,
     duplicatePage,
     movePage,
     deletePage,

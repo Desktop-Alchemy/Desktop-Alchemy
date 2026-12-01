@@ -76,6 +76,24 @@ Select a `.m18plugin` or the built-in example, inspect it, and confirm installat
 
 Counter example: key 1 increments; key 2 selects the next page. Development reference: [Plugin Protocol](PLUGIN-PROTOCOL.md).
 
+## Dynamic pages
+
+Create a dynamic page from the M18 page list or from a plugin in **Extensions**. Choose a plugin page template, then select **Authorize page content** on the new page. You can rename, reorder, preview, or delete the page. Its plugin provides the images and actions on all 15 display keys. The three bottom keys retain their previous, home, and next navigation.
+
+Bind **Enter dynamic page** on an ordinary page to open the dynamic page with one key. **Allow automatic entry** is a separate confirmation for that device profile and page. Automatic entry can temporarily replace an ordinary page. Your current dynamic page stays in view if another plugin requests entry. The host restores the ordinary page when the triggering event ends or the plugin stops. The bottom navigation keys remain available throughout.
+
+Uninstalling removes page authorizations and preserves navigation bindings. Reinstall the plugin and confirm each authorization to use the page again. Restored backups also require new local authorization.
+
+## Discord control page
+
+Import the Windows x64 `.m18plugin` from the separately maintained Desktop Alchemy Discord project in **Extensions** and enable it. Select **Authorize Discord** while Discord Desktop is running, then approve Desktop Alchemy in Discord. The package requires a host with bound plugin actions and a Discord account eligible for the application's voice RPC scopes. The plugin stores the grant in Windows Credential Manager and renews it automatically. If you upgraded from plugin version 0.1.0, authorize once to enable renewal. Discord asks for authorization again if the grant is revoked or expires and can no longer be renewed.
+
+Select **Add Discord page** on the Discord card in **Extensions**. Choose a MiraBox M18 profile if prompted. The host saves an editable page with microphone mute on key 7, push-to-talk on key 8, and deafen on key 9. The status keys beneath the controls show the Discord session's confirmed states. Key 3 shows the authorization or connection state. Open the device profile to edit or activate the page. The same Discord actions are available in the **On press** selector on other pages. The icon library also includes the official Discord symbols and glyphs for features such as calls and screen sharing.
+
+Push-to-talk uses Discord's Push to Talk input mode. Enable that mode in Discord when the page says **Set mode**. **Held** indicates that Discord acknowledged the press. **Revoke authorization** stops the local session and revokes the grant in Discord. If Discord is unreachable, the plugin keeps the grant inactive and retries the revocation. You can also revoke the grant in Discord's Authorized Apps settings.
+
+For connected one-to-one calls, Discord can update its dynamic page with the peer's name, avatar, and a hang-up button. If you opened the page manually, it returns to Discord's audio controls after the call. If Discord opened it automatically, it closes the temporary view and the device resumes its ordinary page. Clients upgrading a valid automatic-call target from Discord 0.2.0 create a pending dynamic page on that profile. Existing editable Discord pages and Discord account authorization remain available. Incoming calls and answer controls depend on a verified Discord event.
+
 ## Hardware tests and logs
 
 Hardware tests provides key location/input, brightness patterns, individual/batch images, Base64, backgrounds, GIF, per-LED colors, capability observations, and report export. These operations affect hardware. See [Hardware Testing](HARDWARE-TESTING.md). Return to original page leaves brightness tests; Restore current page withdraws temporary visuals. Boot-image writes survive power loss and require independent confirmation.
