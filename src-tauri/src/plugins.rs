@@ -1066,7 +1066,7 @@ impl PluginManager {
             .chain(DYNAMIC_METHODS.iter().copied().filter(|_| supports_dynamic)).collect();
         let result = {
             let protocol = async {
-                write(&mut input, &json!({"jsonrpc":"2.0","id":"initialize","method":"initialize","params":{"apiVersion":3,"pluginId":plugin.manifest.id,"methods":methods,"events":alchemy_device_api::EVENTS,"hostApiVersion":1,"capabilities":{"input_kinds":["button","rotary","analog"],"device_description":true,"temporary_control":true,"module_settings":false,"bound_actions":true,"dynamic_pages_v1":true}}})).await?;
+                write(&mut input, &json!({"jsonrpc":"2.0","id":"initialize","method":"initialize","params":{"apiVersion":3,"pluginId":plugin.manifest.id,"methods":methods,"events":alchemy_device_api::EVENTS,"hostApiVersion":1,"capabilities":{"input_kinds":["button","rotary","analog"],"device_description":true,"temporary_control":true,"module_settings":false,"bound_actions":true,"dynamic_pages_v1":true,"dynamic_pages_canvas_2x":true}}})).await?;
                 let line = tokio::time::timeout(Duration::from_secs(5), bounded_line(&mut output))
                     .await
                     .context(alchemy_device_api::UiFailure::new("backend.b138", "插件握手超时"))??

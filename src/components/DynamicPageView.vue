@@ -46,11 +46,11 @@ async function refreshGrant() {
   }
 }
 watch(
-  () => [
-    props.profileId,
-    props.page.id,
-    props.page.dynamic?.plugin_id,
-    props.page.dynamic?.template_id,
+  [
+    () => props.profileId,
+    () => props.page.id,
+    () => props.page.dynamic?.plugin_id,
+    () => props.page.dynamic?.template_id,
   ],
   () => {
     grant.value = undefined;
@@ -71,8 +71,8 @@ async function refreshFrame() {
   const revision = request;
   try {
     const data = await w.previewDynamicPage(props.profileId, props.page.id);
-    if (revision === request && grant.value?.content)
-      frames.value = Object.fromEntries(data ?? []);
+    if (data !== undefined && revision === request && grant.value?.content)
+      frames.value = Object.fromEntries(data);
   } finally {
     frameRequest = false;
   }

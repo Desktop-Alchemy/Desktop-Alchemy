@@ -35,7 +35,7 @@ pub(crate) struct Present {
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 enum Pixels {
     Tiles { tiles: Vec<Tile> },
-    Canvas { png: String },
+    Canvas { png: String, scale: Option<u8> },
 }
 
 #[derive(Deserialize)]
@@ -55,6 +55,7 @@ struct Binding {
 struct Frame {
     revision: u64,
     pixels: BTreeMap<u8, Arc<Vec<u8>>>,
+    preview_pixels: Option<BTreeMap<u8, Arc<Vec<u8>>>>,
     actions: BTreeMap<u8, String>,
     background: String,
 }
@@ -265,6 +266,7 @@ fn prepare(
     let layout = definition.normalized();
     let displays = &layout.displays;
     let mut pixels = BTreeMap::new();
+    let mut preview_pixels = None;
     let mut actions = BTreeMap::new();
     ensure!(
         request.actions.len() <= displays.len(),
@@ -280,9 +282,13 @@ fn prepare(
         );
     }
     match request.frame {
-        Pixels::Canvas { png } => {
+        Pixels::Canvas { png, scale } => {
+            let scale = u32::from(scale.unwrap_or(1));
+            ensure!(matches!(scale, 1 | 2), "动态页面画布缩放倍数无效");
             let width = u32::from(layout.layout.key_width);
             let height = u32::from(layout.layout.key_height);
+            let source_width = width * scale;
+            let source_height = height * scale;
             let columns = displays
                 .iter()
                 .map(|display| display.column)
@@ -296,18 +302,31 @@ fn prepare(
             let canvas = decode_png(
                 &png,
                 CANVAS_LIMIT,
-                width * (u32::from(columns) + 1),
-                height * (u32::from(rows) + 1),
+                source_width * (u32::from(columns) + 1),
+                source_height * (u32::from(rows) + 1),
             )?;
+            preview_pixels = (scale == 2).then(BTreeMap::new);
             for display in displays {
                 let tile = image::imageops::crop_imm(
                     &canvas,
-                    u32::from(display.column) * width,
-                    u32::from(display.row) * height,
-                    width,
-                    height,
+                    u32::from(display.column) * source_width,
+                    u32::from(display.row) * source_height,
+                    source_width,
+                    source_height,
                 )
                 .to_image();
+                let tile = if let Some(previews) = &mut preview_pixels {
+                    let preview = png_bytes(&tile, source_width, source_height)?;
+                    previews.insert(display.key, Arc::new(preview));
+                    image::imageops::resize(
+                        &tile,
+                        width,
+                        height,
+                        image::imageops::FilterType::Lanczos3,
+                    )
+                } else {
+                    tile
+                };
                 pixels.insert(display.key, Arc::new(png_bytes(&tile, width, height)?));
             }
         }
@@ -331,6 +350,7 @@ fn prepare(
     Ok(Frame {
         revision: request.revision,
         pixels,
+        preview_pixels,
         actions,
         background: neutral_background()?,
     })
@@ -463,13 +483,18 @@ impl Core {
     }
 
     pub(crate) fn dynamic_preview(&self, page_id: &str) -> Vec<(u8, String)> {
-        let inner = self.inner.lock().unwrap();
-        let Ok(grant) = grant(self, &inner, page_id) else {
-            return Vec::new();
+        let frame = {
+            let inner = self.inner.lock().unwrap();
+            let Ok(grant) = grant(self, &inner, page_id) else {
+                return Vec::new();
+            };
+            latest(&inner, page_id, &grant)
         };
-        latest(&inner, page_id, &grant).map_or_else(Vec::new, |frame| {
+        frame.map_or_else(Vec::new, |frame| {
             frame
-                .pixels
+                .preview_pixels
+                .as_ref()
+                .unwrap_or(&frame.pixels)
                 .iter()
                 .map(|(key, png)| {
                     (
@@ -512,6 +537,7 @@ impl Core {
                 if cached.last_revision == prepared.revision
                     && cached.latest.revision == prepared.revision
                     && cached.latest.pixels == prepared.pixels
+                    && cached.latest.preview_pixels == prepared.preview_pixels
                     && cached.latest.actions == prepared.actions
                 {
                     return Ok(());
@@ -1056,4 +1082,50 @@ fn queue_frame(
         }
     }));
     Ok(())
+}
+
+#[cfg(all(test, feature = "device-m18"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn double_resolution_canvas_preserves_preview_and_downsamples_each_key() {
+        let definition = crate::devices::definition("mirabox.m18");
+        let canvas = image::RgbImage::from_fn(640, 384, |x, y| {
+            image::Rgb([
+                (x / 128 * 60) as u8,
+                (y / 128 * 90) as u8,
+                (x % 2 * 255) as u8,
+            ])
+        });
+        let png = STANDARD.encode(png_bytes(&canvas, 640, 384).unwrap());
+        let request = |scale: Option<u8>| Present {
+            profile_id: "device".into(),
+            page_id: "page".into(),
+            revision: 1,
+            frame: Pixels::Canvas {
+                png: png.clone(),
+                scale,
+            },
+            actions: vec![],
+        };
+        assert!(prepare(request(None), definition.clone(), &[]).is_err());
+        assert!(prepare(request(Some(3)), definition.clone(), &[]).is_err());
+
+        let frame = prepare(request(Some(2)), definition, &[]).unwrap();
+        let previews = frame.preview_pixels.unwrap();
+        assert_eq!(previews.len(), 15);
+        assert_eq!(frame.pixels.len(), 15);
+        let preview = image::load_from_memory(&previews[&15]).unwrap().to_rgb8();
+        assert_eq!(preview.dimensions(), (128, 128));
+        assert_eq!(preview[(0, 0)], canvas[(512, 256)]);
+        assert_eq!(preview[(127, 127)], canvas[(639, 383)]);
+
+        let device = image::load_from_memory(&frame.pixels[&15])
+            .unwrap()
+            .to_rgb8();
+        assert_eq!(device.dimensions(), (64, 64));
+        assert!(device.pixels().all(|pixel| pixel.0[..2] == [240, 180]));
+        assert!((100..155).contains(&device[(32, 32)].0[2]));
+    }
 }
