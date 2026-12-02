@@ -12,6 +12,7 @@ Do not remove notices from a distributable just because its canonical copy is st
 | `audio-dock-simple-icons-CC0.txt` | Simple Icons used by the Audio Dock model | CC0-1.0 | Copied into generated Audio Dock model/icon deliverables. |
 | `device-sdk-MIT.txt` | Mirabox StreamDock Device SDK, pinned commit in `vendor/device-sdk/native/SOURCES.json` | MIT | Refreshed by `pnpm sdk:fetch`; bundled as `sdk/LICENSE`. |
 | `device-sdk-CPP-SDK-MIT-and-notice.txt` | Mirabox C++ SDK and its FreeImage notice | MIT; conditional FreeImage notice | Refreshed by `pnpm sdk:fetch`; bundled as `sdk/LICENSE-CPP-SDK`. Confirm the FreeImage license and acknowledgement requirements if the distributed SDK contains FreeImage. |
+| `discord-quest-helper-MIT.txt` | Discord Quest Helper, signature verification script | MIT | Retained with the adapted build tooling. |
 | `LibreHardwareMonitor-MPL-2.0.txt` | LibreHardwareMonitorLib 0.9.6 | MPL-2.0 | Copied into the sensor plugin payload. Source/version metadata is in `plugins/performance/sensors/SOURCES.json`. |
 | `LibreHardwareMonitor-THIRD-PARTY-NOTICES.txt` | Third-party notices distributed with LibreHardwareMonitor 0.9.6, including Aga.Controls (BSD) and PawnIO.Modules (LGPL-2.1) | BSD-3-Clause-style notice; LGPL-2.1 | Copied into the sensor plugin payload. |
 | `Manrope-OFL.txt` | Manrope font software | OFL-1.1 | Included in the app `licenses/` directory. |

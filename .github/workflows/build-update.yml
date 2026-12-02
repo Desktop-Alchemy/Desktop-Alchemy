@@ -1,0 +1,44 @@
+name: Build signed Desktop Alchemy update
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Stable release tag (vMAJOR.MINOR.PATCH)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  windows-update:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: pnpm
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install locked dependencies and pinned SDK
+        run: |
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm sdk:fetch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and verify signed updater artifacts
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          DESKTOP_ALCHEMY_UPDATE_PUBLIC_KEY: ${{ vars.DESKTOP_ALCHEMY_UPDATE_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: ./scripts/package-update.ps1 -ReleaseTag $env:RELEASE_TAG
+      - uses: actions/upload-artifact@v6
+        with:
+          name: desktop-alchemy-windows-x64-update
+          path: output/signed-update/
+          if-no-files-found: error

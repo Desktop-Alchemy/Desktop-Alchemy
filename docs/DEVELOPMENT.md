@@ -112,6 +112,14 @@ The script builds release plugins and sensors, then the Tauri NSIS installer und
 
 The installer registers `.m18plugin` for the current Windows user, using the bundled `icons/m18plugin.ico` and the main executable's package-open flow. It preserves an existing file handler and removes its own registration on uninstall.
 
+### Signed updates
+
+The manually triggered **Build signed Desktop Alchemy update** workflow prepares the Windows x64 installer, its version-bound signature, and `latest.json`. It requires the `DESKTOP_ALCHEMY_UPDATE_PUBLIC_KEY` repository variable and the matching `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets. Create and preserve the project's update key before building the first distributed client. Use the same public key for later builds. Keep the private key outside source control and provide it only to the signing step.
+
+For a local signed build, provide the same public key and a private key via `TAURI_SIGNING_PRIVATE_KEY_PATH` (or `TAURI_SIGNING_PRIVATE_KEY`). Run `./scripts/package-update.ps1 -ReleaseTag v0.1.0` with the actual stable version matching the checked-out Tauri and package versions. The script independently verifies the resulting signature and creates the release manifest. Inspect the files in `output/signed-update/` and upload the installer, its `.sig`, and `latest.json` together to the matching GitHub Release. The workflow uploads CI artifacts for inspection, and the maintainer publishes the Release separately. The first installer built with the production key makes that installation eligible for future signed updates.
+
+Validate actual upgrades using disposable Windows installations and temporary signing keys. Check that a failed or interrupted download cannot be installed, that an older installer paired with newer metadata fails verification, and that the new app starts with the original configuration after a successful upgrade. A repository without a published Release is a normal test case.
+
 Release device ownership before running the installed executable's headless check from its installation directory:
 
 ```powershell
