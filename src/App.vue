@@ -155,6 +155,9 @@ watch(
 );
 const showLogs = ref(false);
 const showSettings = ref(false);
+watch(showSettings, (open) => {
+  if (open) void w.updateLoginStartup();
+});
 watch(
   () => w.trayNavigation,
   (request) => {
@@ -1596,6 +1599,26 @@ onMounted(() => void w.init());
           @update:model-value="w.setLanguage($event as LanguagePreference)"
         />
       </label>
+      <AppSwitch
+        :model-value="w.loginStartupEnabled"
+        :label="t('ui.loginStartup')"
+        :disabled="w.loginStartupBusy"
+        aria-describedby="settings-login-startup-help"
+        @update:model-value="w.updateLoginStartup"
+      />
+      <p id="settings-login-startup-help" class="helper">
+        {{ t("ui.loginStartupHelp") }}
+      </p>
+      <template v-if="w.loginStartupError">
+        <p class="error-text" role="alert">{{ w.loginStartupError }}</p>
+        <button
+          v-if="w.loginStartupEnabled === null"
+          type="button"
+          @click="w.updateLoginStartup()"
+        >
+          {{ t("ui.retry") }}
+        </button>
+      </template>
       <label
         >{{ t("ui.whenClosingTheMainWindow")
         }}<AppSelect

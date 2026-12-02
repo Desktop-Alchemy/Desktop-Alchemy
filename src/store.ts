@@ -817,6 +817,25 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
     )
       settings.value.close_behavior = next.close_behavior;
   }
+  const loginStartupEnabled = ref<boolean | null>(null);
+  const loginStartupBusy = ref(false);
+  const loginStartupError = ref("");
+  async function updateLoginStartup(enabled?: boolean) {
+    if (!desktop.value || loginStartupBusy.value) return;
+    loginStartupBusy.value = true;
+    loginStartupError.value = "";
+    try {
+      loginStartupEnabled.value =
+        enabled === undefined
+          ? await invoke<boolean | null>("login_startup_status")
+          : await invoke<boolean>("set_login_startup", { enabled });
+    } catch (error) {
+      if (enabled === undefined) loginStartupEnabled.value = null;
+      loginStartupError.value = errorText(error);
+    } finally {
+      loginStartupBusy.value = false;
+    }
+  }
   const languageSaving = ref(false);
   async function setLanguage(preference: LanguagePreference) {
     if (languageSaving.value) return;
@@ -1596,6 +1615,10 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
     exitRequested,
     trayNavigation,
     setAppSettings,
+    loginStartupEnabled,
+    loginStartupBusy,
+    loginStartupError,
+    updateLoginStartup,
     language,
     languageSaving,
     setLanguage,

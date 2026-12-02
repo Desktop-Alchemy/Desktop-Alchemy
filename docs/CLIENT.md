@@ -60,6 +60,8 @@ Close/Alt+F4 hides to the Windows tray by default, preserving drafts and keeping
 
 Tray navigation preserves edits and existing modals; Show window keeps the current location. A failed panel uses the native Show window/Exit menu. App settings can persist direct exit instead of hiding. True exit first saves all drafts and asks about discarding only if saving fails. Cancel returns to editing. Tray-creation failure is logged and window close exits normally.
 
+In App settings, turn on Start with Windows to start Desktop Alchemy in the system tray when you sign in. The switch defaults to off and applies to the current Windows account. The Windows Startup apps setting can also prevent a registered app from starting. Startup registration is local to Windows, outside settings backups.
+
 ## Settings backup and restore
 
 Export settings creates `.m18backup` with imported images/application icons, personal library, launch targets/arguments, saved profiles/pages/actions, themes, device settings/capability observations, plugin IDs/bindings/disabled state, model labels, close behavior, and language preference. Export waits for saving and stops on failure.

@@ -13,6 +13,7 @@ pub mod launch_service;
 pub mod launcher;
 pub mod led;
 pub mod library;
+mod login_startup;
 pub mod management;
 pub mod mcp;
 pub mod model;

@@ -380,6 +380,16 @@ fn set_app_settings(
     desktop.save(&s.core.root, settings).map_err(err)
 }
 #[tauri::command]
+fn login_startup_status() -> Reply<Option<bool>> {
+    crate::login_startup::status()
+        .map_err(|error| UiError::localized("errors.loginStartupRead", format!("{error:#}")))
+}
+#[tauri::command]
+fn set_login_startup(enabled: bool) -> Reply<bool> {
+    crate::login_startup::set_enabled(enabled)
+        .map_err(|error| UiError::localized("errors.loginStartupSave", format!("{error:#}")))
+}
+#[tauri::command]
 fn dynamic_page_grants(s: State<AppState>, profile_id: String) -> Reply<Vec<DynamicGrantView>> {
     s.plugins.dynamic_grants(&profile_id).map_err(err)
 }
@@ -940,6 +950,19 @@ fn example_package(s: &AppState) -> PathBuf {
     }
 }
 pub fn run() {
+    let login_start = crate::login_startup::requested(std::env::args_os());
+    let mut context = tauri::generate_context!();
+    if login_start {
+        if let Some(window) = context
+            .config_mut()
+            .app
+            .windows
+            .iter_mut()
+            .find(|window| window.label == "main")
+        {
+            window.visible = false;
+        }
+    }
     // An isolated diagnostics UI owns no SDK and must not activate the installed app.
     let ui_test_root = if cfg!(all(debug_assertions, feature = "diagnostics")) {
         std::env::var_os("DESKTOP_ALCHEMY_UI_TEST_ROOT").map(PathBuf::from)
@@ -954,6 +977,9 @@ pub fn run() {
     let mut builder = tauri::Builder::default().manage(opens);
     if ui_test_root.is_none() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|handle, args, cwd| {
+            if crate::login_startup::requested(&args) {
+                return;
+            }
             if handle
                 .state::<PluginPackageOpens>()
                 .enqueue(args, Path::new(&cwd))
@@ -1077,7 +1103,10 @@ pub fn run() {
             let mcp = McpManager::with_services(services.clone()); let m = mcp.clone();
             tauri::async_runtime::spawn(async move { m.start_saved().await; });
             app.manage(AppState { services, devices, core: core.clone(), scenes, plugins, mcp, resource, restore_notice: restore_note });
-            if let Err(e) = desktop::install_tray(app) { core.log("error", format!("托盘创建失败，关闭窗口将退出应用：{e}")); }
+            if let Err(e) = desktop::install_tray(app) {
+                core.log("error", format!("托盘创建失败，关闭窗口将退出应用：{e}"));
+                if login_start { desktop::show(app.handle()); }
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -1104,7 +1133,7 @@ pub fn run() {
             }
         })
         .invoke_handler({
-            let handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![ui_language,set_ui_language,module_request,create_page,create_plugin_page,plugin_connection,set_capability_enabled,discover_widget_sources,release_widget_discovery,enable_hardware_sensors,tray_panel_ready,tray_action,dismiss_tray,scene_status,save_scenes,pause_scenes,retry_scene,running_programs,check_scene_condition,widget_samples,set_plugin_enabled,snapshot,device_snapshot,bind_device,save_config,activate_page,show_brightness_test,hardware,set_led_settings,retry_connection,set_theme,import_asset,preview_key,preview_asset,verify_capability,export_report,take_plugin_package_opens,inspect_plugin_package,install_plugin_package,remove_plugin,inspect_example,install_example,mcp_status,configure_mcp,mcp_token,reset_mcp_token,app_settings,set_app_settings,dynamic_page_grants,set_dynamic_page_grant,preview_dynamic_page,press_dynamic_preview,save_dynamic_page,set_model_appearance,frontend_ready,show_window,confirm_exit,library_snapshot,library_edit,library_import,library_thumbnail,image_thumbnail,test_launch_target,save_input_bindings,registered_application_icon,choose_program,resolve_shortcut,registered_applications,applications_snapshot,applications_edit,export_backup,inspect_backup,import_backup,backup_restore_notice];
+            let handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![ui_language,set_ui_language,module_request,create_page,create_plugin_page,plugin_connection,set_capability_enabled,discover_widget_sources,release_widget_discovery,enable_hardware_sensors,tray_panel_ready,tray_action,dismiss_tray,scene_status,save_scenes,pause_scenes,retry_scene,running_programs,check_scene_condition,widget_samples,set_plugin_enabled,snapshot,device_snapshot,bind_device,save_config,activate_page,show_brightness_test,hardware,set_led_settings,retry_connection,set_theme,import_asset,preview_key,preview_asset,verify_capability,export_report,take_plugin_package_opens,inspect_plugin_package,install_plugin_package,remove_plugin,inspect_example,install_example,mcp_status,configure_mcp,mcp_token,reset_mcp_token,app_settings,set_app_settings,login_startup_status,set_login_startup,dynamic_page_grants,set_dynamic_page_grant,preview_dynamic_page,press_dynamic_preview,save_dynamic_page,set_model_appearance,frontend_ready,show_window,confirm_exit,library_snapshot,library_edit,library_import,library_thumbnail,image_thumbnail,test_launch_target,save_input_bindings,registered_application_icon,choose_program,resolve_shortcut,registered_applications,applications_snapshot,applications_edit,export_backup,inspect_backup,import_backup,backup_restore_notice];
             move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
                 if !crate::tray_panel::allows_command(invoke.message.webview().label(), invoke.message.command()) {
                     invoke.resolver.reject(UiError::localized("errors.trayCommandDenied", "托盘面板不允许调用此接口"));
@@ -1114,7 +1143,7 @@ pub fn run() {
                 }
             }
         })
-        .build(tauri::generate_context!()).expect("Desktop Alchemy 启动失败");
+        .build(context).expect("Desktop Alchemy 启动失败");
     app.run(|handle, event| {
         if let tauri::RunEvent::ExitRequested { api, .. } = event {
             if *handle.state::<AppState>().core.stop.borrow() {

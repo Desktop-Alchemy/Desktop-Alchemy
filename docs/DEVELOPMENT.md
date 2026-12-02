@@ -17,6 +17,8 @@ pnpm desktop
 
 `pnpm desktop` is `pnpm tauri dev`. `pnpm dev` is a browser preview only. Release the device from official Stream Dock and other diagnostic/control instances before starting a physical session. A single process owns the M18 SDK.
 
+The Windows release build stores the login startup registration in the current user's Windows Run key. Windows invokes the executable with `--login-startup`. The main window starts hidden and opens if the tray cannot be created. Debug builds support isolated testing of the launch argument. The NSIS uninstaller removes the registration for its own executable on a normal uninstall and preserves it during updater-driven installations.
+
 ## Source map
 
 | Location                                                 | Responsibility                                          |
