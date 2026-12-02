@@ -11,8 +11,10 @@ import { validateSceneSettings } from "./scenes";
 import { pluginName, presentationName } from "./plugin-labels";
 import { defineStore } from "pinia";
 import { ref, computed, watch, onScopeDispose } from "vue";
+import { getVersion } from "@tauri-apps/api/app";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { version as previewAppVersion } from "../src-tauri/tauri.conf.json";
 import {
   contentCatalog,
   contentSelection,
@@ -452,6 +454,20 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
     model_appearances: {},
     discord_call_profile: null,
   });
+  const appVersion = ref<string | null>();
+  let appVersionLoading = false;
+  async function loadAppVersion() {
+    if (appVersion.value || appVersionLoading) return;
+    appVersionLoading = true;
+    appVersion.value = undefined;
+    try {
+      appVersion.value = desktop.value ? await getVersion() : previewAppVersion;
+    } catch {
+      appVersion.value = null;
+    } finally {
+      appVersionLoading = false;
+    }
+  }
   const modelAppearance = computed<ModelAppearance>(
     () =>
       settings.value.model_appearances[selectedProfileId.value] ?? {
@@ -1600,6 +1616,8 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
     saveError,
     saveStatus,
     settings,
+    appVersion,
+    loadAppVersion,
     library,
     libraryError,
     applications,

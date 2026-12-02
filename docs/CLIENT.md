@@ -6,7 +6,7 @@ Desktop Alchemy is a local Windows x64 client for M18 and Microsoft Audio Dock. 
 
 By default, follow the Windows user's first preferred display language. Simplified/Traditional Chinese use the Simplified Chinese UI; all other languages and detection failures use English. Later Chinese entries do not override a different first preference.
 
-Open App settings at the bottom of the sidebar and choose Follow system, Chinese, or English. Successful saving immediately updates the main window, tray panel, and native fallback menu and survives restart. Failure retains the previous language. Switching preserves drafts and running devices/plugins. System language is detected at startup and when Follow system is selected again.
+Open App settings at the bottom of the sidebar. In General, choose Follow system, Chinese, or English. Successful saving immediately updates the main window, tray panel, and native fallback menu and survives restart. Failure retains the previous language. Switching preserves drafts and running devices/plugins. System language is detected at startup and when Follow system is selected again.
 
 Saved names, key text, device images, external plugin content, and technical log bodies retain their values. Application-provided native-dialog titles follow the UI; Windows buttons follow Windows. Localized error summaries retain original information in Diagnostic details.
 
@@ -58,17 +58,21 @@ Choose from applications copies a preset to a key/input action. Empty display ke
 
 Close/Alt+F4 hides to the Windows tray by default, preserving drafts and keeping actions, plugins, MCP, and lighting active. Left-click restores the window. Right-click opens a themed panel with connection status, Devices/Pages/Extensions, and Show window/App settings/Exit. Right-click again, click outside, or press Escape to dismiss; Tab/arrows/Enter are supported. Starting another instance restores the existing window.
 
-Tray navigation preserves edits and existing modals; Show window keeps the current location. A failed panel uses the native Show window/Exit menu. App settings can persist direct exit instead of hiding. True exit first saves all drafts and asks about discarding only if saving fails. Cancel returns to editing. Tray-creation failure is logged and window close exits normally.
+Tray navigation preserves edits and existing modals. Show window keeps the current location, and App settings opens its own page in the main window. A failed panel uses the native Show window/Exit menu. In App settings → General, choose whether closing hides the window or exits the app. True exit first saves all drafts and asks about discarding only if saving fails. Cancel returns to editing. Tray-creation failure is logged and window close exits normally.
 
-In App settings, turn on Start with Windows to start Desktop Alchemy in the system tray when you sign in. The switch defaults to off and applies to the current Windows account. The Windows Startup apps setting can also prevent a registered app from starting. Startup registration is local to Windows, outside settings backups.
+In App settings → General, turn on Start with Windows to start Desktop Alchemy in the system tray when you sign in. The switch defaults to off and applies to the current Windows account. The Windows Startup apps setting can also prevent a registered app from starting. Startup registration is local to Windows, outside settings backups.
 
 ## Settings backup and restore
 
-Export settings creates `.m18backup` with imported images/application icons, personal library, launch targets/arguments, saved profiles/pages/actions, themes, device settings/capability observations, plugin IDs/bindings/disabled state, model labels, close behavior, and language preference. Export waits for saving and stops on failure.
+In App settings → Configuration backup, Export settings creates `.m18backup` with imported images/application icons, personal library, launch targets/arguments, saved profiles/pages/actions, themes, device settings/capability observations, plugin IDs/bindings/disabled state, model labels, close behavior, and language preference. Export waits for saving and stops on failure.
 
 Import settings validates and summarizes the time/version/counts. Import and restart replaces configuration and loses unsaved drafts. Before replacement an automatic backup is saved under local `backups/`; startup notices/logs show the result/path. Failure retains or rolls back original configuration.
 
 Programs, shortcuts, and plugin binaries are not copied. Another computer may need path updates/plugin reinstallation. Ordinary plugins need manual startup; bound enabled widgets start as usual. Local MCP settings/tokens remain. Device boot images, logs, and rebuildable caches are excluded. Import trusted backups because restored actions retain their launch behavior. See [Settings export and import](PAGES-AND-ASSETS.md#settings-export-and-import).
+
+## About the app
+
+Open App settings → About to see the version of the running Desktop Alchemy client.
 
 ## Extensions
 

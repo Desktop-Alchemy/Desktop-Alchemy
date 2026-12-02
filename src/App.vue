@@ -22,7 +22,6 @@ import type {
   DeviceDescriptor,
   DeviceState,
   KeyAction,
-  LanguagePreference,
   TextPosition,
 } from "./bindings";
 import { statusLabels, commandLabels, logLevelLabels } from "./labels";
@@ -34,7 +33,7 @@ import ColorField from "./components/ColorField.vue";
 import type { ImageRef } from "./bindings";
 import LibraryBrowser from "./components/LibraryBrowser.vue";
 import ApplicationsBrowser from "./components/ApplicationsBrowser.vue";
-import BackupControls from "./components/BackupControls.vue";
+import AppSettingsPage from "./components/AppSettingsPage.vue";
 import ToastStack from "./components/ToastStack.vue";
 import AppSelect from "./components/AppSelect.vue";
 import AppIcon from "./components/AppIcon.vue";
@@ -184,16 +183,12 @@ watch(
   },
 );
 const showLogs = ref(false);
-const showSettings = ref(false);
-watch(showSettings, (open) => {
-  if (open) void w.updateLoginStartup();
-});
 watch(
   () => w.trayNavigation,
   (request) => {
     // Restoring the window must never dismiss an existing confirmation or picker.
     if (!request || document.querySelector("dialog[open]")) return;
-    if (request.action === "settings") showSettings.value = true;
+    if (request.action === "settings") tab.value = "settings";
     else if (request.action === "device") tab.value = "home";
     else if (["pages", "plugins"].includes(request.action)) {
       if (request.action === "pages") hasDeviceContext.value = true;
@@ -292,7 +287,6 @@ watch(confirm, async (value) => {
 watch(
   () => w.exitRequested,
   async () => {
-    showSettings.value = false;
     assetPicker.value = false;
     applicationPicker.value = false;
     contentTarget.value = null;
@@ -378,6 +372,9 @@ const breadcrumbLabels: Record<string, string> = {
   },
   get plugins() {
     return t("ui.localExtensions");
+  },
+  get settings() {
+    return t("ui.appSettings");
   },
   get tests() {
     return t("ui.hardwareTests");
@@ -629,15 +626,23 @@ onMounted(() => void w.init());
               "
             /><small>{{ item.label }}</small>
           </button>
-        </nav>
-        <div class="rail-bottom">
           <button
+            type="button"
+            class="rail-settings"
+            :class="{ active: tab === 'settings' }"
+            :aria-current="tab === 'settings' ? 'page' : undefined"
             :title="t('ui.appSettings')"
             :aria-label="t('ui.appSettings')"
-            @click="showSettings = true"
+            @click="tab = 'settings'"
           >
-            <AppIcon name="settings" :size="22" />
+            <AppIcon
+              name="settings"
+              :size="22"
+              :weight="tab === 'settings' ? 'duotone' : 'regular'"
+            />
           </button>
+        </nav>
+        <div class="rail-bottom">
           <button
             :title="t('ui.theme', { arg0: t('app.themes.' + w.draft.theme) })"
             :aria-label="t('ui.changeTheme')"
@@ -655,107 +660,114 @@ onMounted(() => void w.init());
         </div>
       </aside>
       <main class="workspace">
-        <DeviceScope
-          :key="w.selectedProfileId"
-          :profile-id="w.selectedProfileId"
-        >
-          <header class="toolbar">
-            <div class="breadcrumb">
-              <button class="breadcrumb-home" @click="tab = 'home'">
-                Desktop Alchemy
+        <header class="toolbar">
+          <div class="breadcrumb">
+            <button class="breadcrumb-home" @click="tab = 'home'">
+              Desktop Alchemy
+            </button>
+            <span>/</span>
+            <template v-if="isDeviceRoute">
+              <button class="breadcrumb-link" @click="tab = 'home'">
+                {{ t("ui.deviceList") }}
               </button>
               <span>/</span>
-              <template v-if="isDeviceRoute">
-                <button class="breadcrumb-link" @click="tab = 'home'">
-                  {{ t("ui.deviceList") }}
-                </button>
-                <span>/</span>
-                <button
-                  v-if="tab !== 'device'"
-                  class="breadcrumb-link breadcrumb-device"
-                  @click="tab = 'device'"
-                >
-                  {{ selectedDeviceName }}
-                </button>
-                <span v-else class="breadcrumb-current breadcrumb-device">
-                  {{ selectedDeviceName }}
-                </span>
-                <template v-if="tab !== 'device'">
-                  <span>/</span>
-                  <span class="breadcrumb-current">{{ breadcrumbLabel }}</span>
-                </template>
-              </template>
-              <span v-else class="breadcrumb-current">{{
-                breadcrumbLabel
-              }}</span>
-            </div>
-            <div class="toolbar-right">
-              <span
-                v-if="(w.sceneDirty || w.sceneSaveError) && tab !== 'scenes'"
-                class="unsaved"
-                :class="{ 'error-text': w.sceneSaveError }"
-                >{{
-                  w.sceneSaveError
-                    ? t("ui.couldNotSaveScenes")
-                    : w.sceneSaving
-                      ? t("ui.savingScenes")
-                      : t("ui.waitingToSaveScenes")
-                }}</span
-              >
-              <span v-if="w.dirty && tab !== 'pages'" class="unsaved">{{
-                w.saveStatus
-              }}</span>
               <button
-                v-if="hasDeviceContext && tab !== 'home' && w.currentProfile"
-                ref="connectionTrigger"
-                class="connection"
-                :class="w.state.connection"
-                :aria-label="
-                  t('ui.deviceConnection', {
-                    arg0: w.currentProfile?.name ?? t('ui.noDeviceSelected'),
-                    arg1:
-                      connectionLabels[w.state.connection] ??
-                      t('ui.unknownStatus'),
-                  })
-                "
-                :title="t('ui.viewDeviceConnection')"
-                @click="connectionDetails = true"
+                v-if="tab !== 'device'"
+                class="breadcrumb-link breadcrumb-device"
+                @click="tab = 'device'"
               >
-                <i aria-hidden="true"></i
-                >{{ w.currentProfile?.name ?? t("ui.noDeviceSelected") }}
-                {{
-                  connectionLabels[w.state.connection] ?? t("ui.unknownStatus")
-                }}
+                {{ selectedDeviceName }}
               </button>
-            </div>
-          </header>
-          <nav
-            v-if="showDeviceNavigation"
-            class="device-subnav"
-            :aria-label="t('ui.deviceFeatures')"
-          >
-            <button
-              v-for="item in deviceNavigation"
-              :key="item.id"
-              type="button"
-              :aria-current="tab === item.id ? 'page' : undefined"
-              @click="tab = item.id"
-            >
-              <AppIcon
-                :name="item.icon"
-                :size="17"
-                :weight="tab === item.id ? 'duotone' : 'regular'"
-              />
-              {{ item.label }}
-            </button>
-          </nav>
-          <DraftRecovery
-            v-if="isDeviceRoute && (w.saveError || w.sceneSaveError)"
-          />
-          <div v-if="!w.desktop" class="notice">
-            {{ t("ui.browserPreviewUseTheDesktopApp") }}
+              <span v-else class="breadcrumb-current breadcrumb-device">
+                {{ selectedDeviceName }}
+              </span>
+              <template v-if="tab !== 'device'">
+                <span>/</span>
+                <span class="breadcrumb-current">{{ breadcrumbLabel }}</span>
+              </template>
+            </template>
+            <span v-else class="breadcrumb-current">{{ breadcrumbLabel }}</span>
           </div>
-          <div class="content" :class="{ 'editor-content': tab === 'pages' }">
+          <div class="toolbar-right">
+            <span
+              v-if="(w.sceneDirty || w.sceneSaveError) && tab !== 'scenes'"
+              class="unsaved"
+              :class="{ 'error-text': w.sceneSaveError }"
+              >{{
+                w.sceneSaveError
+                  ? t("ui.couldNotSaveScenes")
+                  : w.sceneSaving
+                    ? t("ui.savingScenes")
+                    : t("ui.waitingToSaveScenes")
+              }}</span
+            >
+            <span v-if="w.dirty && tab !== 'pages'" class="unsaved">{{
+              w.saveStatus
+            }}</span>
+            <button
+              v-if="
+                hasDeviceContext &&
+                tab !== 'home' &&
+                tab !== 'settings' &&
+                w.currentProfile
+              "
+              ref="connectionTrigger"
+              class="connection"
+              :class="w.state.connection"
+              :aria-label="
+                t('ui.deviceConnection', {
+                  arg0: w.currentProfile?.name ?? t('ui.noDeviceSelected'),
+                  arg1:
+                    connectionLabels[w.state.connection] ??
+                    t('ui.unknownStatus'),
+                })
+              "
+              :title="t('ui.viewDeviceConnection')"
+              @click="connectionDetails = true"
+            >
+              <i aria-hidden="true"></i
+              >{{ w.currentProfile?.name ?? t("ui.noDeviceSelected") }}
+              {{
+                connectionLabels[w.state.connection] ?? t("ui.unknownStatus")
+              }}
+            </button>
+          </div>
+        </header>
+        <nav
+          v-if="showDeviceNavigation"
+          class="device-subnav"
+          :aria-label="t('ui.deviceFeatures')"
+        >
+          <button
+            v-for="item in deviceNavigation"
+            :key="item.id"
+            type="button"
+            :aria-current="tab === item.id ? 'page' : undefined"
+            @click="tab = item.id"
+          >
+            <AppIcon
+              :name="item.icon"
+              :size="17"
+              :weight="tab === item.id ? 'duotone' : 'regular'"
+            />
+            {{ item.label }}
+          </button>
+        </nav>
+        <DraftRecovery
+          v-if="isDeviceRoute && (w.saveError || w.sceneSaveError)"
+        />
+        <div v-if="!w.desktop" class="notice">
+          {{ t("ui.browserPreviewUseTheDesktopApp") }}
+        </div>
+        <div
+          :key="
+            tab === 'settings' ? 'settings' : `profile-${w.selectedProfileId}`
+          "
+          class="content"
+          :class="{ 'editor-content': tab === 'pages' }"
+        >
+          <AppSettingsPage v-if="tab === 'settings'" />
+          <DeviceScope v-else :profile-id="w.selectedProfileId">
             <fieldset
               class="device-route-fields"
               :disabled="isDeviceRoute && !!w.currentProfile?.config_error"
@@ -1463,18 +1475,15 @@ onMounted(() => void w.init());
                 />
               </KeepAlive>
             </fieldset>
-          </div>
-          <footer class="statusbar">
-            <span v-if="w.pending" role="status">{{ t("ui.processing") }}</span>
-            <button class="quiet" @click="showLogs = !showLogs">
-              {{ showLogs ? t("app.hideLog") : t("app.openLog") }}
-              <AppIcon
-                :name="showLogs ? 'caret-down' : 'caret-up'"
-                :size="14"
-              />
-            </button>
-          </footer>
-        </DeviceScope>
+          </DeviceScope>
+        </div>
+        <footer class="statusbar">
+          <span v-if="w.pending" role="status">{{ t("ui.processing") }}</span>
+          <button class="quiet" @click="showLogs = !showLogs">
+            {{ showLogs ? t("app.hideLog") : t("app.openLog") }}
+            <AppIcon :name="showLogs ? 'caret-down' : 'caret-up'" :size="14" />
+          </button>
+        </footer>
       </main>
       <aside
         v-if="showLogs"
@@ -1644,70 +1653,6 @@ onMounted(() => void w.init());
       @close="closeContentPicker"
       @select="chooseContent"
     />
-    <AppDialog
-      v-if="showSettings"
-      :title="t('ui.appSettings')"
-      @close="showSettings = false"
-    >
-      <label>
-        {{ t("app.language") }}
-        <AppSelect
-          :aria-label="t('app.language')"
-          :model-value="w.language.preference"
-          :options="[
-            { value: 'system', label: t('app.system') },
-            { value: 'zh-CN', label: t('app.chinese') },
-            { value: 'en', label: 'English' },
-          ]"
-          :disabled="w.languageSaving"
-          @update:model-value="w.setLanguage($event as LanguagePreference)"
-        />
-      </label>
-      <AppSwitch
-        :model-value="w.loginStartupEnabled"
-        :label="t('ui.loginStartup')"
-        :disabled="w.loginStartupBusy"
-        aria-describedby="settings-login-startup-help"
-        @update:model-value="w.updateLoginStartup"
-      />
-      <p id="settings-login-startup-help" class="helper">
-        {{ t("ui.loginStartupHelp") }}
-      </p>
-      <template v-if="w.loginStartupError">
-        <p class="error-text" role="alert">{{ w.loginStartupError }}</p>
-        <button
-          v-if="w.loginStartupEnabled === null"
-          type="button"
-          @click="w.updateLoginStartup()"
-        >
-          {{ t("ui.retry") }}
-        </button>
-      </template>
-      <label
-        >{{ t("ui.whenClosingTheMainWindow")
-        }}<AppSelect
-          :model-value="w.settings.close_behavior"
-          :aria-label="t('ui.whenClosingTheMainWindow')"
-          :options="[
-            { value: 'tray', label: t('ui.minimizeToTray') },
-            { value: 'exit', label: t('ui.quitApp') },
-          ]"
-          :disabled="!w.desktop || w.pending > 0"
-          @change="
-            w.setAppSettings({ close_behavior: $event as 'tray' | 'exit' })
-          "
-      /></label>
-      <p v-if="w.settings.close_behavior === 'tray'" class="helper">
-        {{ t("ui.keyActionsAndDeviceControlsKeep") }}
-      </p>
-      <BackupControls />
-      <p v-if="w.error" class="error-text" role="alert">{{ w.error }}</p>
-      <div class="button-row dialog-actions">
-        <button data-cancel @click="showSettings = false">
-          {{ t("ui.done") }}
-        </button>
-      </div>
-    </AppDialog>
     <AppDialog
       v-if="assetPicker"
       :title="t('ui.chooseImageAsset')"

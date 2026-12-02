@@ -38,6 +38,7 @@ import {
   PhTrash,
   PhTextT,
   PhProhibit,
+  PhInfo,
   PhPencilSimple,
 } from "@phosphor-icons/vue";
 
@@ -83,5 +84,6 @@ export const icons = {
   trash: PhTrash,
   text: PhTextT,
   none: PhProhibit,
+  info: PhInfo,
 };
 export type IconName = keyof typeof icons;

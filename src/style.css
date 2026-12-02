@@ -744,7 +744,9 @@ button.select-trigger[aria-expanded="true"] {
 }
 .rail nav {
   margin-top: 10px;
-  display: grid;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   gap: 12px;
   width: 100%;
 }
@@ -781,8 +783,16 @@ button.select-trigger[aria-expanded="true"] {
 .rail small {
   font-size: 10px;
 }
-.rail-bottom {
+.rail nav .rail-settings {
   margin-top: auto;
+  padding: 7px 0;
+}
+.rail nav .rail-settings.active:before {
+  top: 9px;
+  bottom: 9px;
+}
+.rail-bottom {
+  margin-top: 8px;
   display: grid;
   gap: 8px;
 }

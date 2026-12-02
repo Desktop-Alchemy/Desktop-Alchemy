@@ -27,10 +27,37 @@ async function i18nNativeUiCheck(page) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   tray.on("pageerror", (e) => errors.push(String(e)));
-  await page.getByRole("button", { name: /^(App settings|应用设置)$/ }).click();
+  await tray.evaluate(async () => {
+    const { invoke } = await import(
+      "/node_modules/.vite/deps/@tauri-apps_api_core.js"
+    );
+    await invoke("tray_action", { action: "settings" });
+  });
   await page.getByRole("combobox", { name: /^(Language|语言)$/ }).click();
   await page.getByRole("option", { name: "中文", exact: true }).click();
-  await page.getByRole("dialog", { name: "应用设置", exact: true }).waitFor();
+  await page
+    .getByRole("main")
+    .getByRole("heading", { name: "应用设置", exact: true, level: 1 })
+    .waitFor();
+  const settingsNavigation = page.getByRole("navigation", { name: "设置分类" });
+  await settingsNavigation
+    .getByRole("button", { name: "关于", exact: true })
+    .click();
+  const currentVersion = await page.evaluate(async () => {
+    const { invoke } = await import(
+      "/node_modules/.vite/deps/@tauri-apps_api_core.js"
+    );
+    return invoke("plugin:app|version");
+  });
+  const about = page.getByRole("region", { name: "关于", exact: true });
+  await about.getByText("客户端版本", { exact: true }).waitFor();
+  await about.getByText(currentVersion, { exact: true }).waitFor();
+  await page.screenshot({
+    path: "output/playwright/settings-about-native.png",
+  });
+  await settingsNavigation
+    .getByRole("button", { name: "常规", exact: true })
+    .click();
   await tray.waitForFunction(() => document.documentElement.lang === "zh-CN");
   await tray
     .getByRole("button", { name: "显示窗口", exact: true })

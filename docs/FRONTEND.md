@@ -38,6 +38,7 @@ Prioritize saving, target switching, failure preservation, request isolation, an
 | Pages          | Page list, 5×3 + 3 editor, visuals, navigation, and launch actions                                                    |
 | Library        | Assets, application presets, and editor selection                                                                     |
 | Extensions     | Local MCP configuration/token actions, plugin packages/lifecycle/permissions/errors/examples                          |
+| App settings   | Global language, close behavior, configuration backup and restore, and client version                                 |
 | Hardware tests | Input/location, brightness, raw image interfaces, GIF, per-LED colors, capability observations, and diagnostic export |
 
 `App.vue` coordinates navigation, application state, editing, extensions, and shared confirmations. Module `views.ts` files register their test components or use `tests: false`; shared navigation supplies no default test content/layout. M18 `DeviceControls.vue` is reused in its workbench and tests. `HardwareTests.vue` owns test assets/observations, emits persistence-confirmation requests, and is keyed by profile ID. Static/GIF selections are separate. `DeckGrid.vue` owns layout, selection/pressed states, and preview. Shared `labels.ts` provides common state names; M18-specific capabilities/text stay in its module.
@@ -110,7 +111,9 @@ Library has Assets and Applications tabs with arrow-key switching and preserved 
 
 Choose from assets supports static/GIF files and enters autosave; direct import also indexes the asset at the root. Library changes persist independently. Ordinary page editing does not expose temporary device backgrounds or erase stored background values.
 
-App settings independently saves close behavior and language. True-exit confirmation focuses Cancel. Launch forms accept `.exe`/`.lnk`, arguments, and working directory; Test run shares Core dispatch with physical input.
+The sidebar and tray open the same App settings page in the main workspace. `AppSettingsPage.vue` owns section navigation independently of the device context. General saves close behavior and language independently. Configuration backup opens a separate confirmation after inspecting a backup file. True-exit confirmation focuses Cancel. Launch forms accept `.exe`/`.lnk`, arguments, and working directory. Test run shares Core dispatch with physical input.
+
+`AppAboutSettings.vue` presents version information. The store reads the running client's version from Tauri and uses the project configuration version in the browser preview.
 
 The tray uses `tray.html`, `src/tray.ts`, and `TrayPanel.vue`, without mounting App or the editor store. Its 260-DIP panel reuses themes/fonts/SVGs, 14-DIP corners, and an 8-DIP transparent shadow margin. It shows app/connection state, Devices/Pages/Extensions, and Show window/App settings/Exit. Focus the first item on open; cycle arrows/Tab, activate Enter/Space, and dismiss on Escape, transparent-margin click, or native blur.
 

@@ -122,17 +122,32 @@ async function i18nUiCheck(page) {
     window.__i18nFixture = w;
     return { locales: 2, warnings: warnings.length };
   });
-  await page.getByRole("button", { name: "App settings", exact: true }).click();
+  const settingsButton = page.getByRole("button", {
+    name: "App settings",
+    exact: true,
+  });
+  const workspace = page.getByRole("main");
+  const settingsHeading = workspace.getByRole("heading", {
+    name: "App settings",
+    exact: true,
+    level: 1,
+  });
+  await settingsButton.click();
+  await settingsHeading.waitFor();
+  if ((await settingsButton.getAttribute("aria-current")) !== "page")
+    throw new Error("Settings was not marked as the current page");
+  if (await page.locator("dialog[open]").count())
+    throw new Error("Settings opened as a modal");
   await page.getByRole("combobox", { name: "Language", exact: true }).click();
   await page.getByRole("option", { name: "中文", exact: true }).click();
-  await page.getByRole("dialog", { name: "应用设置", exact: true }).waitFor();
+  await workspace
+    .getByRole("heading", { name: "应用设置", exact: true, level: 1 })
+    .waitFor();
   if ((await page.locator("html").getAttribute("lang")) !== "zh-CN")
     throw new Error("Chinese html.lang");
   await page.getByRole("combobox", { name: "语言", exact: true }).click();
   await page.getByRole("option", { name: "English", exact: true }).click();
-  await page
-    .getByRole("dialog", { name: "App settings", exact: true })
-    .waitFor();
+  await settingsHeading.waitFor();
   const state = await page.evaluate(async () => {
     const w = window.__i18nFixture;
     if (
@@ -166,7 +181,6 @@ async function i18nUiCheck(page) {
       { exact: true },
     )
     .waitFor();
-  await page.getByRole("button", { name: "Done", exact: true }).click();
   await page.getByRole("button", { name: "Extensions", exact: true }).click();
   await page
     .getByRole("heading", { name: "Local extensions", exact: true })
@@ -176,15 +190,41 @@ async function i18nUiCheck(page) {
     fullPage: true,
   });
   await page.setViewportSize({ width: 900, height: 650 });
-  await page.getByRole("button", { name: "App settings", exact: true }).click();
+  await page.evaluate(() => {
+    window.__i18nFixture.trayNavigation = { action: "settings" };
+  });
+  await settingsHeading.waitFor();
   const overflow = await page
-    .locator("dialog[open]")
+    .locator(".settings-page")
     .evaluate((el) => el.scrollWidth > el.clientWidth + 1);
   if (overflow) throw new Error("English settings overflow at 900×650");
   await page.screenshot({
     path: "output/playwright/i18n-settings-900.png",
     fullPage: true,
   });
+  const sections = workspace.getByRole("navigation", {
+    name: "Settings sections",
+  });
+  await sections
+    .getByRole("button", { name: "Configuration backup" })
+    .press("Enter");
+  const backup = workspace.getByRole("region", {
+    name: "Configuration backup",
+  });
+  await backup.getByRole("button", { name: "Export settings…" }).waitFor();
+  await backup.getByRole("button", { name: "Import settings…" }).waitFor();
+  await sections.getByRole("button", { name: "About", exact: true }).click();
+  const about = workspace.getByRole("region", { name: "About", exact: true });
+  await about.getByText("App version", { exact: true }).waitFor();
+  const previewVersion = await page.evaluate(async () => {
+    const config = await fetch("/src-tauri/tauri.conf.json");
+    return (await config.json()).version;
+  });
+  await about.getByText(previewVersion, { exact: true }).waitFor();
+  await sections.getByRole("button", { name: "General" }).click();
+  await workspace
+    .getByRole("combobox", { name: "When closing the main window" })
+    .waitFor();
   if (errors.length) throw new Error(errors.join("\n"));
   return { ...messages, ...state, englishLayout: true, native: false };
 }

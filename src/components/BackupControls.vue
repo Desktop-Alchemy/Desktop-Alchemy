@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { language, t, errorText } from "../i18n";
 
-import { ref } from "vue";
+import { onBeforeUnmount, ref } from "vue";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { useDesktopAlchemy } from "../store";
 import type { BackupSummary } from "../bindings";
@@ -11,6 +11,10 @@ const w = useDesktopAlchemy();
 const choosing = ref(false);
 const restarting = ref(false);
 const review = ref<{ path: string; summary: BackupSummary } | null>(null);
+let active = true;
+onBeforeUnmount(() => {
+  active = false;
+});
 const filters = [
   {
     get name() {
@@ -29,9 +33,9 @@ async function exportSettings() {
       defaultPath: `Desktop-Alchemy-${stamp}.m18backup`,
       filters,
     });
-    if (path) await w.exportBackup(path);
+    if (active && path) await w.exportBackup(path);
   } catch (e) {
-    w.error = errorText(e);
+    if (active) w.error = errorText(e);
   } finally {
     choosing.value = false;
   }
@@ -44,11 +48,11 @@ async function chooseBackup() {
       multiple: false,
       filters,
     });
-    if (typeof path !== "string") return;
+    if (!active || typeof path !== "string") return;
     const summary = await w.inspectBackup(path);
-    if (summary) review.value = { path, summary };
+    if (active && summary) review.value = { path, summary };
   } catch (e) {
-    w.error = errorText(e);
+    if (active) w.error = errorText(e);
   } finally {
     choosing.value = false;
   }
@@ -67,12 +71,11 @@ function closeReview() {
 </script>
 
 <template>
-  <section class="backup-controls" aria-labelledby="backup-heading">
-    <h3 id="backup-heading">{{ t("ui.configurationBackup") }}</h3>
+  <div class="backup-controls">
     <p v-if="w.dirty || w.sceneDirty" class="helper">
       {{ t("ui.backupSavesDraftsFirst") }}
     </p>
-    <div class="button-row">
+    <div class="button-row wrap">
       <button
         :disabled="!w.desktop || w.pending > 0 || choosing || restarting"
         @click="exportSettings"
@@ -89,7 +92,7 @@ function closeReview() {
     <p v-if="choosing" class="helper" role="status">
       {{ t("ui.processingBackupPleaseWait") }}
     </p>
-  </section>
+  </div>
   <AppDialog
     v-if="review"
     :title="t('ui.restoreSettingsBackup')"
@@ -172,13 +175,11 @@ function closeReview() {
 
 <style scoped>
 .backup-controls {
-  border-top: 1px solid var(--border);
-  padding-top: 16px;
-  margin-top: 18px;
+  display: grid;
+  gap: 12px;
 }
-.backup-controls .button-row {
-  justify-content: flex-start;
-  flex-wrap: wrap;
+.backup-controls .helper {
+  margin: 0;
 }
 .backup-summary {
   display: grid;

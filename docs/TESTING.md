@@ -67,8 +67,8 @@ Start a fresh Vite server for mock scripts that dynamically import source module
 | `scripts/tray-transition-ui-check.js` | Tray counts/status updates, duplicate names, bounded scrolling; per-profile M18 transition edits, failed saves, late responses, offline controls |
 | `scripts/audio-dock-ui-check.js`      | Settings synchronization, equalizer drafts, app selection, input bindings                                       |
 | `scripts/platform-native-ui-check.js` | Isolated real Tauri persistence, offline configurations, page templates, invalid targets                        |
-| `scripts/i18n-ui-check.js`            | Message compilation, plural branches, draft retention, failed language saves, narrow English layout             |
-| `scripts/i18n-native-ui-check.js`     | Real language persistence, system detection, tray synchronization, permission boundaries, native fallback menus |
+| `scripts/i18n-ui-check.js`            | Message compilation, plural branches, settings navigation, draft retention, failed language saves, narrow English layout |
+| `scripts/i18n-native-ui-check.js`     | Real language persistence, system detection, tray settings navigation and synchronization, permission boundaries, native fallback menus |
 
 Use `pnpm check:i18n` for resource structure, keys, placeholders, references, and untranslated Chinese UI literals. Run browser scripts through Playwright CLI's `run-code --filename`, using separate sessions for independent scenarios. Never inject mock IPC into a native WebView. See [Development](DEVELOPMENT.md#isolated-native-ui) for the hardware-free diagnostics client.
 
