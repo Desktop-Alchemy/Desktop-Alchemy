@@ -3,6 +3,7 @@ import { onMounted } from "vue";
 import logo from "../assets/brand/logo.png";
 import { t } from "../i18n";
 import { useDesktopAlchemy } from "../store";
+import AppUpdate from "./AppUpdate.vue";
 
 const w = useDesktopAlchemy();
 onMounted(w.loadAppVersion);
@@ -35,6 +36,7 @@ onMounted(w.loadAppVersion);
         </dd>
       </div>
     </dl>
+    <AppUpdate />
   </div>
 </template>
 

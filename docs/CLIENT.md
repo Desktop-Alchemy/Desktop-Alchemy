@@ -74,6 +74,10 @@ Programs, shortcuts, and plugin binaries are not copied. Another computer may ne
 
 Open App settings → About to see the version of the running Desktop Alchemy client.
 
+Updates checks GitHub on startup and every six hours while the app runs. **Check now** runs an immediate check. Before the first stable release, the status reads **No stable release has been published yet**.
+
+Automatic downloads are enabled by default. Metered connections wait for manual download unless you enable **Automatically download updates on metered networks**. The title bar shows a green download button when an update is ready, needs a manual download, or a download failed. Open it for release notes, progress, and available actions. **Restart and install** saves your editing drafts before applying the update. If saving fails, resolve the save error and try again. The app can use a previously verified download while offline.
+
 ## Extensions
 
 MCP provides optional local AI application management through Streamable HTTP. Copy its address/token into the Agent configuration. AI can manage assets, launch presets, pages/actions/scenes, device settings, plugins and backups, including launching applications and restoring inspected backups without per-call desktop confirmation. Saved management changes survive disabling; the original images/GIF/background/brightness/LED tools remain temporary and are restored when disabled. See [MCP](MCP.md).

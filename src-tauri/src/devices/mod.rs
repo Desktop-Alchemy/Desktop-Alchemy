@@ -739,12 +739,13 @@ impl DeviceManager {
             runtime.scenes.shutdown().await;
         }
     }
-    pub async fn shutdown(&self) {
+    pub async fn shutdown(&self) -> bool {
+        let mut released = true;
         #[cfg(windows)]
         {
             let raw = self.raw.lock().unwrap().take();
             if let Some(raw) = raw {
-                let _ = tokio::task::spawn_blocking(move || raw.stop()).await;
+                released = tokio::task::spawn_blocking(move || raw.stop()).await.is_ok();
             }
         }
         self.stop_automation().await;
@@ -772,10 +773,12 @@ impl DeviceManager {
         for (id, mut task) in tasks {
             match tokio::time::timeout(std::time::Duration::from_secs(5), &mut task).await {
                 Ok(Ok(())) => {}
-                Ok(Err(error)) => self
-                    .host
-                    .log("error", format!("设备后端异常退出 {id}：{error}")),
+                Ok(Err(error)) => {
+                    released = false;
+                    self.host.log("error", format!("设备后端异常退出 {id}：{error}"));
+                }
                 Err(_) => {
+                    released = false;
                     self.host.log(
                         "error",
                         format!("设备后端关闭超时 {id}；保留任务及原生库所有权"),
@@ -784,6 +787,7 @@ impl DeviceManager {
                 }
             }
         }
+        released
     }
 }
 

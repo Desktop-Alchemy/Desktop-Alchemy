@@ -39,6 +39,7 @@ import {
   PhTextT,
   PhProhibit,
   PhInfo,
+  PhDownloadSimple,
   PhPencilSimple,
 } from "@phosphor-icons/vue";
 
@@ -85,5 +86,6 @@ export const icons = {
   text: PhTextT,
   none: PhProhibit,
   info: PhInfo,
+  download: PhDownloadSimple,
 };
 export type IconName = keyof typeof icons;

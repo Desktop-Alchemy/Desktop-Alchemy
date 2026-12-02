@@ -1,4 +1,5 @@
 pub mod app;
+mod app_update;
 pub mod application_catalog;
 pub mod application_icons;
 pub mod applications;
@@ -94,6 +95,11 @@ mod bindings {
             UiLanguageState::decl(),
             UiMessage::decl(),
             UiError::decl(),
+            crate::app_update::UpdatePreferences::decl(),
+            crate::app_update::UpdatePhase::decl(),
+            crate::app_update::UpdateFailure::decl(),
+            crate::app_update::UpdateRelease::decl(),
+            crate::app_update::UpdateSnapshot::decl(),
             TrayAction::decl(),
             TrayState::decl(),
             TrayDeviceState::decl(),
@@ -129,13 +135,13 @@ mod bindings {
             Page::decl(),
             DynamicPage::decl(),
             DynamicGrantView::decl(),
+            DynamicPagePreview::decl(),
             DynamicPageTemplate::decl(),
             LedMode::decl(),
             DeviceSettings::decl(),
             AppConfig::decl(),
             PluginManifest::decl(),
             PluginActionDefinition::decl(),
-            DynamicPagePreview::decl(),
             PluginPageTemplate::decl(),
             PluginPageKey::decl(),
             PluginInfo::decl(),

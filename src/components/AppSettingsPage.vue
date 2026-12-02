@@ -76,7 +76,7 @@ watch(
               class="settings-switch"
               :model-value="w.loginStartupEnabled"
               :label="t('ui.loginStartup')"
-              :disabled="w.loginStartupBusy"
+              :disabled="w.loginStartupBusy || w.updateInstalling"
               aria-describedby="settings-login-startup-help"
               hide-label
               @update:model-value="w.updateLoginStartup"
@@ -86,6 +86,7 @@ watch(
               <button
                 v-if="w.loginStartupEnabled === null"
                 type="button"
+                :disabled="w.updateInstalling"
                 @click="w.updateLoginStartup()"
               >
                 {{ t("ui.retry") }}

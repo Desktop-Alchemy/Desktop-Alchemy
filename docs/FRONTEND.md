@@ -113,7 +113,7 @@ Choose from assets supports static/GIF files and enters autosave; direct import 
 
 The sidebar and tray open the same App settings page in the main workspace. `AppSettingsPage.vue` owns section navigation independently of the device context. General saves close behavior and language independently. Configuration backup opens a separate confirmation after inspecting a backup file. True-exit confirmation focuses Cancel. Launch forms accept `.exe`/`.lnk`, arguments, and working directory. Test run shares Core dispatch with physical input.
 
-`AppAboutSettings.vue` presents version information. The store reads the running client's version from Tauri and uses the project configuration version in the browser preview.
+`AppAboutSettings.vue` presents version information and update settings. The store reads the running client's version from Tauri and uses the project configuration version in the browser preview. About and the title bar share one update snapshot. The Rust service owns checks, preferences, and verified downloads. A desktop install request first flushes editor drafts, then hands off to the updater after shared desktop shutdown. Browser previews do not fetch or apply updates.
 
 The tray uses `tray.html`, `src/tray.ts`, and `TrayPanel.vue`, without mounting App or the editor store. Its 260-DIP panel reuses themes/fonts/SVGs, 14-DIP corners, and an 8-DIP transparent shadow margin. It shows app/connection state, Devices/Pages/Extensions, and Show window/App settings/Exit. Focus the first item on open; cycle arrows/Tab, activate Enter/Space, and dismiss on Escape, transparent-margin click, or native blur.
 

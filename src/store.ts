@@ -63,6 +63,8 @@ import type {
   UiLanguageState,
   UiError,
   LanguagePreference,
+  UpdatePreferences,
+  UpdateSnapshot,
 } from "./bindings";
 
 let languageRevision = 0;
@@ -183,6 +185,68 @@ import { targetLabel } from "./launch";
 import { newPage, initial, initialConfig, emptyVisual } from "./devices/models";
 export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
   const desktop = ref(isTauri());
+  const appUpdate = ref<UpdateSnapshot>();
+  const updateAction = ref(false);
+  const updateInstalling = ref(false);
+  const updateActionError = ref("");
+  let stopUpdateEvents: (() => void) | undefined;
+  onScopeDispose(() => stopUpdateEvents?.());
+
+  function acceptAppUpdate(snapshot: UpdateSnapshot) {
+    if (!appUpdate.value || snapshot.revision >= appUpdate.value.revision)
+      appUpdate.value = snapshot;
+  }
+
+  async function initAppUpdates() {
+    try {
+      stopUpdateEvents = await listen<UpdateSnapshot>("app-update-state", (event) => {
+        acceptAppUpdate(event.payload);
+      });
+      acceptAppUpdate(await invoke<UpdateSnapshot>("app_update_status"));
+      if (appUpdate.value?.notice)
+        notify(t(`updates.${appUpdate.value.notice}_failed`), "error");
+    } catch (error) {
+      updateActionError.value = errorText(error);
+    }
+  }
+
+  async function runUpdateAction(command: string, args: Record<string, unknown> = {}) {
+    if (updateAction.value || !desktop.value) return;
+    updateAction.value = true;
+    updateInstalling.value = command === "install_app_update";
+    updateActionError.value = "";
+    let handedOff = false;
+    try {
+      if (command === "install_app_update" && !(await flushSave())) {
+        updateActionError.value = t("updates.save_failed");
+        return;
+      }
+      const response = await invoke<UpdateSnapshot | null>(command, args);
+      if (response) acceptAppUpdate(response);
+      handedOff = command === "install_app_update";
+    } catch (error) {
+      updateActionError.value = errorText(error);
+    } finally {
+      if (!handedOff) {
+        updateAction.value = false;
+        updateInstalling.value = false;
+      }
+    }
+  }
+
+  function checkAppUpdate() { return runUpdateAction("check_app_update"); }
+  function downloadAppUpdate(version: string) { return runUpdateAction("download_app_update", { version }); }
+  function installAppUpdate(version: string) { return runUpdateAction("install_app_update", { version }); }
+  function setAppUpdatePreferences(preferences: UpdatePreferences) {
+    return runUpdateAction("set_app_update_preferences", { preferences });
+  }
+  async function openAppUpdateLink(url: string) {
+    try {
+      await invoke("open_app_update_link", { url });
+    } catch (error) {
+      updateActionError.value = errorText(error);
+    }
+  }
   const workspace = ref<WorkspaceSnapshot>({
     global: { theme: "system", managed_plugin_ids: [], disabled_plugins: [] },
     devices: [],
@@ -741,6 +805,7 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
   }
   async function init() {
     if (desktop.value) {
+      void initAppUpdates();
       await listen<WidgetSample[]>("plugin-widgets", (event) => {
         widgetSamples.value = event.payload;
         widgetRevision.value++;
@@ -1618,6 +1683,15 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
     settings,
     appVersion,
     loadAppVersion,
+    appUpdate,
+    updateAction,
+    updateInstalling,
+    updateActionError,
+    checkAppUpdate,
+    downloadAppUpdate,
+    installAppUpdate,
+    setAppUpdatePreferences,
+    openAppUpdateLink,
     library,
     libraryError,
     applications,

@@ -215,12 +215,44 @@ pub fn request_exit(handle: &tauri::AppHandle) {
     shutdown(handle);
 }
 pub fn shutdown(handle: &tauri::AppHandle) {
-    if handle
+    if !begin_shutdown(handle) {
+        return;
+    }
+    let h = handle.clone();
+    tauri::async_runtime::spawn(async move {
+        drain(&h).await;
+        if restart_requested(&h) {
+            h.restart();
+        } else {
+            h.exit(0);
+        }
+    });
+}
+
+pub(crate) fn begin_shutdown(handle: &tauri::AppHandle) -> bool {
+    !handle
         .state::<DesktopState>()
         .quitting
         .swap(true, Ordering::SeqCst)
-    {
-        return;
+}
+
+pub(crate) fn cancel_shutdown(handle: &tauri::AppHandle) {
+    handle
+        .state::<DesktopState>()
+        .quitting
+        .store(false, Ordering::SeqCst);
+}
+
+pub(crate) fn restart_requested(handle: &tauri::AppHandle) -> bool {
+    handle
+        .state::<DesktopState>()
+        .restarting
+        .load(Ordering::SeqCst)
+}
+
+pub(crate) async fn drain(handle: &tauri::AppHandle) -> bool {
+    if let Some(updates) = handle.try_state::<std::sync::Arc<crate::app_update::AppUpdates>>() {
+        updates.stop_background();
     }
     let s = handle.state::<AppState>();
     let core = s.core.clone();
@@ -228,36 +260,33 @@ pub fn shutdown(handle: &tauri::AppHandle) {
     let mcp = s.mcp.clone();
     let scenes = s.scenes.clone();
     let devices = s.devices.clone();
-    let h = handle.clone();
-    tauri::async_runtime::spawn(async move {
-        scenes.shutdown().await;
-        devices.stop_automation().await;
-        if let Err(e) = mcp.shutdown().await {
-            core.log("warning", format!("MCP 停止时恢复显示失败：{e}"));
-        }
-        plugins.stop_all().await;
-        devices.shutdown().await;
-        if let Err(e) = core.reset_led_for_shutdown().await {
-            core.log("warning", format!("退出时恢复默认 LED 灯效失败：{e}"));
-        }
-        let _ = core.export_report();
-        let _ = core.stop.send(true);
-        if tokio::time::timeout(std::time::Duration::from_secs(5), async {
-            while core.snapshot().sdk_pid.is_some() {
-                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-            }
-        })
+    scenes.shutdown().await;
+    devices.stop_automation().await;
+    let mcp_released = mcp
+        .shutdown()
         .await
-        .is_err()
-        {
-            core.log("warning", "设备 SDK 关闭超过等待期限");
+        .map_err(|e| {
+            core.log("warning", format!("MCP 停止时恢复显示失败：{e}"));
+        })
+        .is_ok();
+    let plugins_released = plugins.stop_all().await;
+    let devices_released = devices.shutdown().await;
+    if let Err(e) = core.reset_led_for_shutdown().await {
+        core.log("warning", format!("退出时恢复默认 LED 灯效失败：{e}"));
+    }
+    let _ = core.export_report();
+    let _ = core.stop.send(true);
+    let sdk_released = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        while core.snapshot().sdk_pid.is_some() {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
-        if h.state::<DesktopState>().restarting.load(Ordering::SeqCst) {
-            h.restart();
-        } else {
-            h.exit(0);
-        }
-    });
+    })
+    .await
+    .is_ok();
+    if !sdk_released {
+        core.log("warning", "设备 SDK 关闭超过等待期限");
+    }
+    mcp_released && plugins_released && devices_released && sdk_released
 }
 pub fn install_tray(app: &tauri::App) -> Result<()> {
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};

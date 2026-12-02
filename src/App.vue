@@ -287,6 +287,7 @@ watch(confirm, async (value) => {
 watch(
   () => w.exitRequested,
   async () => {
+    if (w.updateInstalling) return;
     assetPicker.value = false;
     applicationPicker.value = false;
     contentTarget.value = null;
@@ -593,7 +594,7 @@ onMounted(() => void w.init());
 <template>
   <div class="app-frame">
     <TitleBar />
-    <div class="app-shell">
+    <div class="app-shell" :inert="w.updateInstalling">
       <aside class="rail">
         <nav :aria-label="t('ui.mainNavigation')">
           <button

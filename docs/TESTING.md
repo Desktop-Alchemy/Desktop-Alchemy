@@ -69,7 +69,10 @@ Start a fresh Vite server for mock scripts that dynamically import source module
 | `scripts/platform-native-ui-check.js` | Isolated real Tauri persistence, offline configurations, page templates, invalid targets                        |
 | `scripts/i18n-ui-check.js`            | Message compilation, plural branches, settings navigation, draft retention, failed language saves, narrow English layout |
 | `scripts/i18n-native-ui-check.js`     | Real language persistence, system detection, tray settings navigation and synchronization, permission boundaries, native fallback menus |
+| `scripts/update-ui-check.js`         | Empty release state, quiet download, safe release notes, and blocked installation after a failed save |
 
 Use `pnpm check:i18n` for resource structure, keys, placeholders, references, and untranslated Chinese UI literals. Run browser scripts through Playwright CLI's `run-code --filename`, using separate sessions for independent scenarios. Never inject mock IPC into a native WebView. See [Development](DEVELOPMENT.md#isolated-native-ui) for the hardware-free diagnostics client.
+
+`pwsh -NoProfile -File scripts/test-update-install.ps1` uses two disposable NSIS fixtures to exercise the real Tauri signature verifier, silent installer handoff, and restart. It writes only to an isolated test folder and uses a temporary signing key. Run it after packaging has installed Tauri's NSIS toolchain, or pass a separate `-MakeNsis` executable.
 
 CI uses path filters to select independent frontend and Rust core jobs. Documentation-only changes do not trigger them. Ordinary CI does not fetch the SDK, publish sensor components, collect installer resources, or run full/slow process suites. Relevant contributors run HTTP, plugin, and Shell suites on demand; the Windows workflow also allows explicit suite selection.

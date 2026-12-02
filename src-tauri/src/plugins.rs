@@ -955,14 +955,17 @@ impl PluginManager {
         }
         Ok(())
     }
-    pub async fn stop_all(&self) {
+    pub async fn stop_all(&self) -> bool {
         self.shutting_down.store(true, Ordering::SeqCst);
         let ids: Vec<_> = self.runs.lock().await.keys().cloned().collect();
+        let mut released = true;
         for id in ids {
             if let Err(e) = self.stop(&id).await {
+                released = false;
                 self.core.log("error", format!("插件 {id} 停止失败：{e}"));
             }
         }
+        released
     }
     pub async fn remove(self: &Arc<Self>, id: &str) -> Result<()> {
         let operation = self.operation(id);

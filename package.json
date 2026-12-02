@@ -29,6 +29,7 @@
     "@phosphor-icons/vue": "2.2.1",
     "@tauri-apps/api": "^2.9.0",
     "@tauri-apps/plugin-dialog": "^2.4.0",
+    "markdown-it": "15.0.3",
     "pinia": "^3.0.3",
     "three": "0.187.0",
     "vue": "^3.5.22",
@@ -36,6 +37,7 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.9.0",
+    "@types/markdown-it": "14.2.0",
     "@types/three": "0.187.0",
     "@vitejs/plugin-vue": "^6.0.1",
     "prettier": "3.6.2",

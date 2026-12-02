@@ -5,6 +5,7 @@ import { onMounted, onUnmounted, ref } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isTauri } from "@tauri-apps/api/core";
 import AppIcon from "./AppIcon.vue";
+import AppUpdate from "./AppUpdate.vue";
 import logo from "../assets/brand/logo.png";
 
 const isMaximized = ref(false);
@@ -95,6 +96,7 @@ async function close() {
     </div>
     <div class="titlebar-drag-region" aria-hidden="true" />
     <div class="titlebar-controls">
+      <AppUpdate titlebar />
       <button
         type="button"
         class="titlebar-button"

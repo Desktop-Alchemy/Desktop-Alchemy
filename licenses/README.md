@@ -15,10 +15,14 @@ Do not remove notices from a distributable just because its canonical copy is st
 | `LibreHardwareMonitor-MPL-2.0.txt` | LibreHardwareMonitorLib 0.9.6 | MPL-2.0 | Copied into the sensor plugin payload. Source/version metadata is in `plugins/performance/sensors/SOURCES.json`. |
 | `LibreHardwareMonitor-THIRD-PARTY-NOTICES.txt` | Third-party notices distributed with LibreHardwareMonitor 0.9.6, including Aga.Controls (BSD) and PawnIO.Modules (LGPL-2.1) | BSD-3-Clause-style notice; LGPL-2.1 | Copied into the sensor plugin payload. |
 | `Manrope-OFL.txt` | Manrope font software | OFL-1.1 | Included in the app `licenses/` directory. |
+| `markdown-it-MIT.txt` | markdown-it 15.0.3 | MIT | Included in the app `licenses/` directory. |
 | `Noto-Sans-SC-OFL.txt` | Noto Sans SC font software | OFL-1.1 | Included in the app `licenses/` directory. |
 | `PawnIO-GPL-2.0.txt` | PawnIO driver 2.2.0 | GPL-2.0-or-later | Copied into the sensor plugin payload with its separate exception and source metadata. |
 | `PawnIO-license-and-exception.txt` | PawnIO driver 2.2.0 | GPL-2.0-or-later with upstream IOCTL exception | Copied into the sensor plugin payload. Keep the exception together with the GPL text. |
 | `Phosphor-MIT.txt` | Phosphor Icons | MIT | Included in the app `licenses/` directory. |
+| `reqwest-MIT.txt` | reqwest 0.13.5 | MIT | Included in the app `licenses/` directory. |
+| `semver-MIT.txt` | semver 1.0.28 | MIT | Included in the app `licenses/` directory. |
+| `tauri-updater-MIT.txt` | Tauri updater 2.14.1 | MIT | Included in the app `licenses/` directory. |
 | `three-MIT.txt` | three.js 0.187.0 | MIT | Included in the app `licenses/` directory and embedded/copied into generated model previews. |
 
 ## Updating license records
