@@ -1039,6 +1039,13 @@ pub struct DynamicGrantView {
     pub auto_enter: bool,
 }
 
+#[derive(Clone, Debug, Serialize, TS)]
+pub struct DynamicPagePreview {
+    pub revision: String,
+    pub tiles: Vec<(u8, String)>,
+    pub actions: Vec<(u8, String)>,
+}
+
 impl Page {
     pub fn new(name: &str) -> Self {
         Self {
@@ -1183,6 +1190,8 @@ pub struct PluginActionDefinition {
     pub hold: bool,
     #[serde(default)]
     pub dynamic_only: bool,
+    #[serde(default)]
+    pub preview_press: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, TS, schemars::JsonSchema)]

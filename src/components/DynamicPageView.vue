@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import type { DynamicGrantView, Page } from "../bindings";
+import type { DynamicGrantView, DynamicPagePreview, Page } from "../bindings";
 import { useDesktopAlchemy } from "../store";
 import { t } from "../i18n";
+import { pluginActionName } from "../plugin-labels";
 import AppDialog from "./AppDialog.vue";
 
 const props = defineProps<{ profileId: string; page: Page }>();
@@ -12,7 +13,8 @@ const grant = ref<DynamicGrantView>();
 const checking = ref(true);
 const busy = ref(false);
 const pending = ref<"content" | "auto" | null>(null);
-const frames = ref<Record<number, string>>({});
+const frame = ref<DynamicPagePreview | null>(null);
+const pressing = ref(false);
 const provider = computed(() =>
   w.state.plugins.find(
     ({ manifest }) => manifest.id === props.page.dynamic?.plugin_id,
@@ -26,6 +28,16 @@ const template = computed(() =>
 const name = computed(
   () => provider.value?.manifest.name ?? props.page.dynamic?.plugin_id ?? "",
 );
+const tiles = computed(() => Object.fromEntries(frame.value?.tiles ?? []));
+const actions = computed(() => {
+  const declared = provider.value?.manifest.actions ?? [];
+  const labels = new Map<number, string>();
+  for (const [key, id] of frame.value?.actions ?? []) {
+    const definition = declared.find((action) => action.id === id);
+    if (definition) labels.set(key, pluginActionName(definition));
+  }
+  return labels;
+});
 const scope = computed(() => ({
   plugin: name.value,
   page: props.page.name,
@@ -42,7 +54,7 @@ async function refreshGrant() {
   if (revision === request) {
     grant.value = result?.find((item) => item.page_id === current);
     checking.value = result === undefined;
-    if (!grant.value?.content) frames.value = {};
+    if (!grant.value?.content) frame.value = null;
   }
 }
 watch(
@@ -55,7 +67,7 @@ watch(
   () => {
     grant.value = undefined;
     checking.value = true;
-    frames.value = {};
+    frame.value = null;
     pending.value = null;
     void refreshGrant();
   },
@@ -63,7 +75,10 @@ watch(
 );
 watch(
   () => provider.value?.manifest.version,
-  () => void refreshGrant(),
+  () => {
+    frame.value = null;
+    void refreshGrant();
+  },
 );
 async function refreshFrame() {
   if (!grant.value?.content || frameRequest) return;
@@ -72,9 +87,32 @@ async function refreshFrame() {
   try {
     const data = await w.previewDynamicPage(props.profileId, props.page.id);
     if (data !== undefined && revision === request && grant.value?.content)
-      frames.value = Object.fromEntries(data);
+      frame.value = data;
   } finally {
     frameRequest = false;
+  }
+}
+async function press(key: number) {
+  const current = frame.value;
+  if (
+    !current ||
+    !actions.value.has(key) ||
+    !grant.value?.content ||
+    busy.value ||
+    pressing.value
+  )
+    return;
+  pressing.value = true;
+  try {
+    await w.pressDynamicPreview(
+      props.profileId,
+      props.page.id,
+      current.revision,
+      key,
+    );
+  } finally {
+    pressing.value = false;
+    void refreshFrame();
   }
 }
 const timer = setInterval(() => void refreshFrame(), 800);
@@ -108,11 +146,27 @@ async function change(content: boolean, autoEnter: boolean) {
 <template>
   <div class="dynamic-page-view">
     <div class="dynamic-preview" :aria-label="t('ui.configurationPreview')">
-      <div v-for="key in 15" :key="key">
-        <img v-if="frames[key]" :src="frames[key]" alt="" />
-      </div>
+      <component
+        v-for="key in 15"
+        :is="actions.has(key) ? 'button' : 'div'"
+        :key="key"
+        class="dynamic-tile"
+        v-bind="
+          actions.has(key)
+            ? {
+                type: 'button',
+                title: actions.get(key),
+                'aria-label': actions.get(key),
+                disabled: busy,
+                onClick: () => press(key),
+              }
+            : {}
+        "
+      >
+        <img v-if="tiles[key]" :src="tiles[key]" alt="" />
+      </component>
     </div>
-    <p class="helper" v-if="!Object.keys(frames).length">
+    <p class="helper" v-if="!frame?.tiles.length">
       {{ t("ui.dynamicPageNoPreview") }}
     </p>
     <div class="button-row">
@@ -205,11 +259,24 @@ async function change(content: boolean, autoEnter: boolean) {
   max-width: 28rem;
   margin: 0.75rem auto;
 }
-.dynamic-preview > div {
+.dynamic-preview .dynamic-tile {
   aspect-ratio: 1;
   border-radius: 0.3rem;
   background: var(--surface-muted, #242632);
   overflow: hidden;
+}
+.dynamic-preview button.dynamic-tile {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  cursor: pointer;
+}
+.dynamic-preview button.dynamic-tile:hover {
+  filter: brightness(1.18);
+}
+.dynamic-preview button.dynamic-tile:focus-visible {
+  outline: 2px solid var(--focus, #8c97ff);
+  outline-offset: 1px;
 }
 .dynamic-preview img {
   width: 100%;

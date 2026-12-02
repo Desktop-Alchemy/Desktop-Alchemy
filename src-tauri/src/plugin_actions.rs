@@ -22,6 +22,8 @@ pub(crate) struct ActionEvent {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub event_id: Option<String>,
     #[serde(skip)]
+    pub preview: Option<(uuid::Uuid, u8)>,
+    #[serde(skip)]
     generation: Arc<AtomicU64>,
     #[serde(skip)]
     binding_revision: u64,
@@ -47,6 +49,7 @@ impl ActionEvent {
             page_id: None,
             revision: None,
             event_id: None,
+            preview: None,
             generation,
             binding_revision,
         }
@@ -84,7 +87,8 @@ pub(crate) fn validate_manifest(manifest: &PluginManifest) -> Result<()> {
                 && action.localized_names.iter().all(|(locale, name)| {
                     crate::widgets::identifier(locale) && valid_label(name)
                 })
-                && (!action.dynamic_only || !manifest.dynamic_pages.is_empty()),
+                && (!action.dynamic_only || !manifest.dynamic_pages.is_empty())
+                && (!action.preview_press || (action.dynamic_only && !action.hold)),
             "Invalid or duplicate plugin action"
         );
     }

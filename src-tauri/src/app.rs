@@ -404,9 +404,22 @@ fn preview_dynamic_page(
     s: State<AppState>,
     profile_id: String,
     page_id: String,
-) -> Reply<Vec<(u8, String)>> {
+) -> Reply<Option<DynamicPagePreview>> {
     let core = s.devices.profile(&profile_id).map_err(err)?;
     Ok(core.dynamic_preview(&page_id))
+}
+
+#[tauri::command]
+fn press_dynamic_preview(
+    s: State<AppState>,
+    profile_id: String,
+    page_id: String,
+    revision: uuid::Uuid,
+    key: u8,
+) -> Reply<()> {
+    let core = s.devices.profile(&profile_id).map_err(err)?;
+    core.press_dynamic_preview(&page_id, revision, key)
+        .map_err(err)
 }
 
 #[tauri::command]
@@ -1091,7 +1104,7 @@ pub fn run() {
             }
         })
         .invoke_handler({
-            let handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![ui_language,set_ui_language,module_request,create_page,create_plugin_page,plugin_connection,set_capability_enabled,discover_widget_sources,release_widget_discovery,enable_hardware_sensors,tray_panel_ready,tray_action,dismiss_tray,scene_status,save_scenes,pause_scenes,retry_scene,running_programs,check_scene_condition,widget_samples,set_plugin_enabled,snapshot,device_snapshot,bind_device,save_config,activate_page,show_brightness_test,hardware,set_led_settings,retry_connection,set_theme,import_asset,preview_key,preview_asset,verify_capability,export_report,take_plugin_package_opens,inspect_plugin_package,install_plugin_package,remove_plugin,inspect_example,install_example,mcp_status,configure_mcp,mcp_token,reset_mcp_token,app_settings,set_app_settings,dynamic_page_grants,set_dynamic_page_grant,preview_dynamic_page,save_dynamic_page,set_model_appearance,frontend_ready,show_window,confirm_exit,library_snapshot,library_edit,library_import,library_thumbnail,image_thumbnail,test_launch_target,save_input_bindings,registered_application_icon,choose_program,resolve_shortcut,registered_applications,applications_snapshot,applications_edit,export_backup,inspect_backup,import_backup,backup_restore_notice];
+            let handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![ui_language,set_ui_language,module_request,create_page,create_plugin_page,plugin_connection,set_capability_enabled,discover_widget_sources,release_widget_discovery,enable_hardware_sensors,tray_panel_ready,tray_action,dismiss_tray,scene_status,save_scenes,pause_scenes,retry_scene,running_programs,check_scene_condition,widget_samples,set_plugin_enabled,snapshot,device_snapshot,bind_device,save_config,activate_page,show_brightness_test,hardware,set_led_settings,retry_connection,set_theme,import_asset,preview_key,preview_asset,verify_capability,export_report,take_plugin_package_opens,inspect_plugin_package,install_plugin_package,remove_plugin,inspect_example,install_example,mcp_status,configure_mcp,mcp_token,reset_mcp_token,app_settings,set_app_settings,dynamic_page_grants,set_dynamic_page_grant,preview_dynamic_page,press_dynamic_preview,save_dynamic_page,set_model_appearance,frontend_ready,show_window,confirm_exit,library_snapshot,library_edit,library_import,library_thumbnail,image_thumbnail,test_launch_target,save_input_bindings,registered_application_icon,choose_program,resolve_shortcut,registered_applications,applications_snapshot,applications_edit,export_backup,inspect_backup,import_backup,backup_restore_notice];
             move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
                 if !crate::tray_panel::allows_command(invoke.message.webview().label(), invoke.message.command()) {
                     invoke.resolver.reject(UiError::localized("errors.trayCommandDenied", "托盘面板不允许调用此接口"));

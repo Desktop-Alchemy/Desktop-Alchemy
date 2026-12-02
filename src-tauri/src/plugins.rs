@@ -321,8 +321,9 @@ impl PluginManager {
         &self, manifest: &PluginManifest, event: &crate::plugin_actions::ActionEvent,
     ) -> bool {
         match (&event.profile_id, &event.page_id, event.phase) {
-            (Some(profile_id), Some(page_id), crate::plugin_actions::Phase::Press) =>
-                self.require_dynamic_target(manifest, profile_id, page_id).is_ok(),
+            (Some(profile_id), Some(page_id), crate::plugin_actions::Phase::Press) => self
+                .require_dynamic_target(manifest, profile_id, page_id)
+                .is_ok_and(|(core, _)| core.dynamic_preview_action_is_current(page_id, event)),
             _ => true,
         }
     }
@@ -1103,6 +1104,7 @@ impl PluginManager {
                             Ok(event) if event.plugin_id == plugin.manifest.id && event.is_current()
                                 && plugin.manifest.actions.iter().any(|a| a.id == event.action_id
                                     && (!a.dynamic_only || event.page_id.is_some())
+                                    && (event.preview.is_none() || a.preview_press)
                                     && (a.hold || matches!(event.phase, crate::plugin_actions::Phase::Press)))
                                 && self.dynamic_action_is_authorized(&plugin.manifest, &event) => {
                                 write(&mut input, &json!({"jsonrpc":"2.0","method":"action.invoke","params":event})).await?;

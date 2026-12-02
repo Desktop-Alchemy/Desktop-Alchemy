@@ -35,6 +35,7 @@ import type {
   KeyAction,
   DynamicPage,
   DynamicGrantView,
+  DynamicPagePreview,
   WidgetSample,
   WidgetCatalog,
   Page,
@@ -1392,12 +1393,25 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
     });
   }
   function previewDynamicPage(profileId: string, pageId: string) {
-    return call<[number, string][]>(
+    return call<DynamicPagePreview | null>(
       "preview_dynamic_page",
       { profileId, pageId },
       undefined,
       true,
     );
+  }
+  function pressDynamicPreview(
+    profileId: string,
+    pageId: string,
+    revision: string,
+    key: number,
+  ) {
+    return call<null>("press_dynamic_preview", {
+      profileId,
+      pageId,
+      revision,
+      key,
+    });
   }
   async function addPluginPage(pluginId: string, profileId: string) {
     await selectDevice(profileId);
@@ -1615,6 +1629,7 @@ export const useDesktopAlchemy = defineStore("desktop-alchemy", () => {
     getDynamicGrants,
     setDynamicGrant,
     previewDynamicPage,
+    pressDynamicPreview,
     duplicatePage,
     movePage,
     deletePage,

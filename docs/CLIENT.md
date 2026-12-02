@@ -92,7 +92,11 @@ Select **Add Discord page** on the Discord card in **Extensions**. Choose a Mira
 
 Push-to-talk uses Discord's Push to Talk input mode. Enable that mode in Discord when the page says **Set mode**. **Held** indicates that Discord acknowledged the press. **Revoke authorization** stops the local session and revokes the grant in Discord. If Discord is unreachable, the plugin keeps the grant inactive and retries the revocation. You can also revoke the grant in Discord's Authorized Apps settings.
 
-For connected one-to-one calls, Discord can update its dynamic page with the peer's name, avatar, and a hang-up button. If you opened the page manually, it returns to Discord's audio controls after the call. If Discord opened it automatically, it closes the temporary view and the device resumes its ordinary page. Clients upgrading a valid automatic-call target from Discord 0.2.0 create a pending dynamic page on that profile. Existing editable Discord pages and Discord account authorization remain available. Incoming calls and answer controls depend on a verified Discord event.
+Select **Add Discord dynamic page** for the live voice view. The Discord logo in the top-left key opens the desktop app. The key beneath it shows the signed-in account's avatar. In plugin 0.3.10 or later, the avatar has a read-only status badge when the desktop app exposes the current status. In voice channels and group calls, the plugin shows the channel name and roster details. The leave or hang-up key is on the right of the middle row. Audio controls stay in the same positions across these views.
+
+Press **Enable alerts** on a Discord dynamic page and approve the optional notification permission in Discord. In plugin 0.3.4 or later, the incoming-call page offers **Answer**, **Decline**, and a shortcut to the corresponding private conversation. Decline uses the native control in that conversation. If **Allow automatic entry** is enabled, the page can open while Discord is ringing. Confirm automatic entry again after upgrading from a version that only opened after connection.
+
+After a call, a manually opened page returns to standby. An automatically opened page closes and the device resumes its ordinary page. Clients upgrading a valid automatic-call target from Discord 0.2.0 create a pending dynamic page on that profile.
 
 ## Hardware tests and logs
 

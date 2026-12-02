@@ -942,6 +942,7 @@
     "b039": "Unsupported pending backup version",
     "b040": "Restore failed and rollback is incomplete. Recovery files have been retained.",
     "b041": "Unknown device configuration",
+    "dynamicPreviewChanged": "The dynamic page has changed. Try again.",
     "b042": "Unsupported configuration version",
     "b043": "This device does not support page automation",
     "b044": "This device does not support hardware writes",

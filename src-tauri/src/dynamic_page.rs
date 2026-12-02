@@ -1,7 +1,11 @@
 //! Runtime state and device presentation for a plugin-managed dynamic page.
 use crate::{
     core::{ActivationSource, Core, Inner, Work},
-    model::{now, DeviceDefinition, DeviceEvent, HardwareCommand, PluginActionDefinition},
+    model::{
+        now, DeviceDefinition, DeviceEvent, DynamicPagePreview, HardwareCommand,
+        PluginActionDefinition,
+    },
+    plugin_actions::ActionEvent,
 };
 use alchemy_device_api::{ApiError, ErrorCode};
 use anyhow::{ensure, Context, Result};
@@ -54,9 +58,11 @@ struct Binding {
 
 struct Frame {
     revision: u64,
+    preview_revision: uuid::Uuid,
     pixels: BTreeMap<u8, Arc<Vec<u8>>>,
     preview_pixels: Option<BTreeMap<u8, Arc<Vec<u8>>>>,
     actions: BTreeMap<u8, String>,
+    preview_actions: BTreeMap<u8, String>,
     background: String,
 }
 
@@ -268,18 +274,25 @@ fn prepare(
     let mut pixels = BTreeMap::new();
     let mut preview_pixels = None;
     let mut actions = BTreeMap::new();
+    let mut preview_actions = BTreeMap::new();
     ensure!(
         request.actions.len() <= displays.len(),
         "动态页面按键动作过多"
     );
     for binding in request.actions {
         let key = binding.key;
+        let action = declared
+            .iter()
+            .find(|action| action.id == binding.action_id)
+            .context("动态页面按键或动作无效")?;
         ensure!(
             displays.iter().any(|display| display.key == key)
-                && declared.iter().any(|action| action.id == binding.action_id)
                 && actions.insert(key, binding.action_id).is_none(),
             "动态页面按键或动作无效"
         );
+        if action.preview_press {
+            preview_actions.insert(key, action.id.clone());
+        }
     }
     match request.frame {
         Pixels::Canvas { png, scale } => {
@@ -349,9 +362,11 @@ fn prepare(
     }
     Ok(Frame {
         revision: request.revision,
+        preview_revision: uuid::Uuid::new_v4(),
         pixels,
         preview_pixels,
         actions,
+        preview_actions,
         background: neutral_background()?,
     })
 }
@@ -403,6 +418,21 @@ fn ready_plugin(inner: &Inner, owner: &str) -> bool {
         && inner.snapshot.plugins.iter().any(|plugin| {
             plugin.manifest.id == owner && matches!(plugin.status.as_str(), "starting" | "running")
         })
+}
+
+fn preview_action(
+    inner: &Inner,
+    page: &str,
+    grant: &crate::dynamic_grants::DynamicGrant,
+    revision: uuid::Uuid,
+    key: u8,
+) -> Option<(Arc<Frame>, String)> {
+    let frame = latest(inner, page, grant)?;
+    if !ready_plugin(inner, &grant.plugin_id) || frame.preview_revision != revision {
+        return None;
+    }
+    let action_id = frame.preview_actions.get(&key)?.clone();
+    Some((frame, action_id))
 }
 
 fn view_valid(core: &Core, inner: &Inner, view: &View) -> bool {
@@ -482,16 +512,18 @@ impl Core {
             })
     }
 
-    pub(crate) fn dynamic_preview(&self, page_id: &str) -> Vec<(u8, String)> {
-        let frame = {
+    pub(crate) fn dynamic_preview(&self, page_id: &str) -> Option<DynamicPagePreview> {
+        let (frame, ready) = {
             let inner = self.inner.lock().unwrap();
-            let Ok(grant) = grant(self, &inner, page_id) else {
-                return Vec::new();
-            };
-            latest(&inner, page_id, &grant)
+            let grant = grant(self, &inner, page_id).ok()?;
+            (
+                latest(&inner, page_id, &grant)?,
+                ready_plugin(&inner, &grant.plugin_id),
+            )
         };
-        frame.map_or_else(Vec::new, |frame| {
-            frame
+        Some(DynamicPagePreview {
+            revision: frame.preview_revision.to_string(),
+            tiles: frame
                 .preview_pixels
                 .as_ref()
                 .unwrap_or(&frame.pixels)
@@ -502,7 +534,61 @@ impl Core {
                         format!("data:image/png;base64,{}", STANDARD.encode(png.as_ref())),
                     )
                 })
-                .collect()
+                .collect(),
+            actions: if ready {
+                frame
+                    .preview_actions
+                    .iter()
+                    .map(|(key, id)| (*key, id.clone()))
+                    .collect()
+            } else {
+                Vec::new()
+            },
+        })
+    }
+
+    pub(crate) fn press_dynamic_preview(
+        &self,
+        page_id: &str,
+        revision: uuid::Uuid,
+        key: u8,
+    ) -> Result<()> {
+        let inner = self.inner.lock().unwrap();
+        let grant = grant(self, &inner, page_id)?;
+        let (frame, action_id) = preview_action(&inner, page_id, &grant, revision, key).context(
+            alchemy_device_api::UiFailure::new(
+                "backend.dynamicPreviewChanged",
+                "动态页面预览已更新，请重试",
+            ),
+        )?;
+        let mut event = ActionEvent::press(
+            grant.plugin_id,
+            action_id,
+            inner.plugin_binding_generation.clone(),
+        );
+        event.profile_id = self.profile_id.clone();
+        event.page_id = Some(page_id.into());
+        event.revision = Some(frame.revision);
+        event.preview = Some((revision, key));
+        self.plugin_actions
+            .send(event)
+            .map_err(|_| anyhow::anyhow!("Plugin action receiver is unavailable"))?;
+        Ok(())
+    }
+
+    pub(crate) fn dynamic_preview_action_is_current(
+        &self,
+        page_id: &str,
+        event: &ActionEvent,
+    ) -> bool {
+        let Some((revision, key)) = event.preview else {
+            return true;
+        };
+        let inner = self.inner.lock().unwrap();
+        grant(self, &inner, page_id).is_ok_and(|grant| {
+            grant.plugin_id == event.plugin_id
+                && preview_action(&inner, page_id, &grant, revision, key)
+                    .is_some_and(|(_, action_id)| action_id == event.action_id)
         })
     }
 
@@ -539,6 +625,7 @@ impl Core {
                     && cached.latest.pixels == prepared.pixels
                     && cached.latest.preview_pixels == prepared.preview_pixels
                     && cached.latest.actions == prepared.actions
+                    && cached.latest.preview_actions == prepared.preview_actions
                 {
                     return Ok(());
                 }
@@ -1087,6 +1174,126 @@ fn queue_frame(
 #[cfg(all(test, feature = "device-m18"))]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn preview_press_dispatches_only_current_opted_in_actions() {
+        use crate::{
+            dynamic_grants::{self, DynamicGrant},
+            model::{DynamicPage, Page, PluginInfo, PluginManifest},
+            plugin_actions::{self, Phase},
+        };
+
+        let root =
+            std::env::temp_dir().join(format!("alchemy-dynamic-preview-{}", uuid::Uuid::new_v4()));
+        let core = Core::new_test_device(root.clone()).unwrap();
+        let mut manifest: PluginManifest =
+            serde_json::from_str(include_str!("../tests/fixtures/bound-action-plugin.json"))
+                .unwrap();
+        manifest.actions[0].preview_press = true;
+        assert!(plugin_actions::validate_manifest(&manifest).is_err());
+        manifest.actions[0].preview_press = false;
+        manifest.actions.push(PluginActionDefinition {
+            id: "presence".into(),
+            name: "Choose status".into(),
+            localized_names: BTreeMap::new(),
+            dynamic_only: true,
+            hold: true,
+            preview_press: true,
+        });
+        assert!(plugin_actions::validate_manifest(&manifest).is_err());
+        manifest.actions.last_mut().unwrap().hold = false;
+        plugin_actions::validate_manifest(&manifest).unwrap();
+
+        let mut page = Page::new("Test preview");
+        page.dynamic = Some(DynamicPage {
+            plugin_id: manifest.id.clone(),
+            template_id: "voice".into(),
+        });
+        let grant = DynamicGrant {
+            grant_id: uuid::Uuid::new_v4(),
+            profile_id: core.profile_id.clone().unwrap(),
+            page_id: page.id.clone(),
+            plugin_id: manifest.id.clone(),
+            template_id: "voice".into(),
+            auto_enter: false,
+        };
+        let page_id = &grant.page_id;
+        {
+            let mut inner = core.inner.lock().unwrap();
+            inner.snapshot.config.pages.push(page);
+            inner.snapshot.plugins.push(PluginInfo {
+                ui_message: None,
+                manifest: manifest.clone(),
+                path: String::new(),
+                status: "running".into(),
+                error: None,
+                built_in: false,
+            });
+        }
+        dynamic_grants::edit(&root, |grants| grants.push(grant.clone())).unwrap();
+        let tile = image::RgbImage::new(64, 64);
+        let tile_png = STANDARD.encode(png_bytes(&tile, 64, 64).unwrap());
+        let frame = |revision| Present {
+            profile_id: grant.profile_id.clone(),
+            page_id: page_id.clone(),
+            revision,
+            frame: Pixels::Tiles {
+                tiles: (1..=15)
+                    .map(|key| Tile {
+                        key,
+                        png: tile_png.clone(),
+                    })
+                    .collect(),
+            },
+            actions: vec![
+                Binding {
+                    key: 6,
+                    action_id: "presence".into(),
+                },
+                Binding {
+                    key: 7,
+                    action_id: "hang_up".into(),
+                },
+            ],
+        };
+        core.publish_dynamic(&manifest.id, frame(1), &manifest.actions)
+            .await
+            .unwrap();
+        let preview = core.dynamic_preview(page_id).unwrap();
+        let revision = preview.revision.parse().unwrap();
+        assert_eq!(preview.tiles.len(), 15);
+        assert_eq!(preview.actions, [(6, "presence".into())]);
+
+        let mut events = core.plugin_actions.subscribe();
+        assert!(core.press_dynamic_preview(page_id, revision, 7).is_err());
+        assert!(events.try_recv().is_err());
+        core.press_dynamic_preview(page_id, revision, 6).unwrap();
+        let event = events.try_recv().unwrap();
+        assert_eq!(event.action_id, "presence");
+        assert_eq!(event.phase, Phase::Press);
+        assert_eq!(event.profile_id.as_deref(), Some(grant.profile_id.as_str()));
+        assert_eq!(event.page_id.as_deref(), Some(page_id.as_str()));
+        assert_eq!(event.revision, Some(1));
+        assert!(core.dynamic_preview_action_is_current(page_id, &event));
+
+        core.publish_dynamic(&manifest.id, frame(2), &manifest.actions)
+            .await
+            .unwrap();
+        assert!(!core.dynamic_preview_action_is_current(page_id, &event));
+        assert!(core.press_dynamic_preview(page_id, revision, 6).is_err());
+        let revision = core
+            .dynamic_preview(page_id)
+            .unwrap()
+            .revision
+            .parse()
+            .unwrap();
+        dynamic_grants::edit(&root, Vec::clear).unwrap();
+        assert!(core.dynamic_preview(page_id).is_none());
+        assert!(core.press_dynamic_preview(page_id, revision, 6).is_err());
+        assert!(events.try_recv().is_err());
+        drop(core);
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn double_resolution_canvas_preserves_preview_and_downsamples_each_key() {

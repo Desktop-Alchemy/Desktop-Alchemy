@@ -24,6 +24,8 @@ Match navigation hierarchy to data ownership. Device capabilities determine avai
 
 Reuse production rendering semantics while identifying drafts, saved values, and actual readback. Do not infer unknown hardware state. Lazy-load 3D/image/animation work, coalesce requests, reject late results, pause expensive rendering when hidden/static, and provide a usable fallback.
 
+The dynamic-page preview renders plugin actions that opt in to preview presses as labeled, keyboard-accessible buttons. Each press targets the profile, saved page, frame, and tile displayed at the time of the click. The host resolves the action and rechecks the grant before delivery.
+
 ### Behavioral validation
 
 Prioritize saving, target switching, failure preservation, request isolation, and keyboard behavior. Browser mocks validate frontend logic, not native windows, filesystem permissions, or hardware. Select the smallest relevant UI scenario rather than requiring every snapshot/size combination.

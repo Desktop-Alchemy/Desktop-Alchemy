@@ -134,6 +134,7 @@ mod bindings {
             AppConfig::decl(),
             PluginManifest::decl(),
             PluginActionDefinition::decl(),
+            DynamicPagePreview::decl(),
             PluginPageTemplate::decl(),
             PluginPageKey::decl(),
             PluginInfo::decl(),
