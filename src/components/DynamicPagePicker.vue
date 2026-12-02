@@ -91,6 +91,7 @@ async function save() {
 <template>
   <AppDialog
     :title="t(pageId ? 'ui.dynamicPageChangeOwner' : 'ui.createDynamicPage')"
+    :close-disabled="busy"
     @close="!busy && $emit('close')"
   >
     <label v-if="!props.profileId">
@@ -119,7 +120,7 @@ async function save() {
     <p v-else>{{ t("ui.dynamicPageNoProviders") }}</p>
     <p v-if="pageId">{{ t("ui.dynamicPageChangeOwnerDescription") }}</p>
     <div class="button-row dialog-actions">
-      <button :disabled="busy" @click="$emit('close')">
+      <button data-cancel :disabled="busy" @click="$emit('close')">
         {{ t("ui.cancel") }}
       </button>
       <button class="primary" :disabled="busy || !templateKey" @click="save">

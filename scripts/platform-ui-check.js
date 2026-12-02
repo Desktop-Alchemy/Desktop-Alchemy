@@ -166,6 +166,12 @@ async (page) => {
   await analog.getByRole('spinbutton',{name:'阈值',exact:true}).fill('0.7');
   await analog.getByRole('spinbutton',{name:'阈值',exact:true}).press('Tab');
   await page.waitForFunction(()=>window.__multi.calls.some(c=>c.name==='save_config'&&c.args.config.pages[0].bindings.some(b=>b.control_id==='slider'&&b.trigger.threshold===0.7)));
+  const addPage=page.getByRole('button',{name:'添加页面',exact:true});
+  await addPage.press('Enter');
+  await page.getByRole('button',{name:'创建动态页面',exact:true}).click();
+  await page.getByRole('dialog',{name:'创建动态页面'}).getByRole('button',{name:'取消'}).click();
+  check(await addPage.evaluate(button=>button===document.activeElement),'Dynamic page picker did not restore focus to Add page');
+  await addPage.click();
   await page.getByRole('button',{name:'创建页面',exact:true}).click();
   await page.waitForFunction(()=>window.__multi.w.draft.pages.length===2);
   check(await page.evaluate(()=>window.__multi.calls.some(c=>c.name==='create_page'&&c.args.profileId==='a')),'Page defaults did not come from backend');

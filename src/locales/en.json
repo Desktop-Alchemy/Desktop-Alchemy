@@ -88,6 +88,7 @@
     "retrySave": "Retry save",
     "activating": "Activating…",
     "activatePage": "Activate page",
+    "addPage": "Add page",
     "createPage": "Create page",
     "dynamicPage": "Dynamic page",
     "createDynamicPage": "Create dynamic page",
@@ -95,7 +96,8 @@
     "enterDynamicPage": "Enter dynamic page",
     "dynamicPageProvider": "Plugin page",
     "dynamicPageNoProviders": "Install a plugin that provides dynamic pages for this device.",
-    "dynamicPageReadOnly": "The assigned plugin supplies the key images and actions.",
+    "dynamicPageCheckingGrant": "Checking page authorization…",
+    "dynamicPageGrantReadFailed": "Couldn’t check page authorization.",
     "dynamicPageNoPreview": "The plugin has yet to publish a preview.",
     "dynamicPagePendingGrant": "Authorization required",
     "dynamicPageAuthorize": "Authorize page content",
@@ -905,6 +907,7 @@
     }
   },
   "backend": {
+    "dynamicPreviewChanged": "The dynamic page has changed. Try again.",
     "b001": "The plugin or its icon is unavailable",
     "b002": "Could not locate the installation directory",
     "b003": "Multiple M18 devices found. Select the test device in the app.",
@@ -946,7 +949,6 @@
     "b039": "Unsupported pending backup version",
     "b040": "Restore failed and rollback is incomplete. Recovery files have been retained.",
     "b041": "Unknown device configuration",
-    "dynamicPreviewChanged": "The dynamic page has changed. Try again.",
     "b042": "Unsupported configuration version",
     "b043": "This device does not support page automation",
     "b044": "This device does not support hardware writes",

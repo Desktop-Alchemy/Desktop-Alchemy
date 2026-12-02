@@ -3,7 +3,7 @@ import { t } from "../i18n";
 
 import { onMounted, ref } from "vue";
 import AppIcon from "./AppIcon.vue";
-defineProps<{ title: string; wide?: boolean }>();
+defineProps<{ title: string; wide?: boolean; closeDisabled?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLDialogElement>();
 function trapFocus(event: KeyboardEvent) {
@@ -50,13 +50,14 @@ onMounted(() => {
     :class="{ 'wide-dialog': wide }"
     :aria-label="title"
     @keydown="trapFocus"
-    @cancel.prevent="emit('close')"
+    @cancel.prevent="!closeDisabled && emit('close')"
   >
     <div class="panel-heading">
       <h2>{{ title }}</h2>
       <button
         class="quiet"
         :aria-label="t('ui.closeDialog')"
+        :disabled="closeDisabled"
         @click="emit('close')"
       >
         <AppIcon name="close" />

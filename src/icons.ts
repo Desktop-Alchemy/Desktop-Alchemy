@@ -38,6 +38,7 @@ import {
   PhTrash,
   PhTextT,
   PhProhibit,
+  PhPencilSimple,
 } from "@phosphor-icons/vue";
 
 export const icons = {
@@ -73,6 +74,8 @@ export const icons = {
   minimize: PhMinus,
   maximize: PhSquare,
   restore: PhCopy,
+  copy: PhCopy,
+  edit: PhPencilSimple,
   speaker: PhSpeakerHigh,
   microphone: PhMicrophone,
   equalizer: PhWaveform,

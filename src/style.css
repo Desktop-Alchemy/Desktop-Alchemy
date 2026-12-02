@@ -1658,24 +1658,50 @@ button.device-profile-option {
   padding: 8px;
 }
 .editor-layout {
+  --page-list-width: 154px;
   display: grid;
-  grid-template-columns: 154px minmax(280px, 1fr) 230px;
+  grid-template-columns: var(--page-list-width) minmax(280px, 1fr) 230px;
   gap: 14px;
   align-items: start;
 }
-@media (min-width: 1121px) {
-  .editor-layout.dynamic-editor {
-    grid-template-columns: 154px minmax(280px, 1fr);
-  }
+.editor-layout.dynamic-editor {
+  grid-template-columns: var(--page-list-width) minmax(0, 1fr);
 }
 .editor-layout .panel {
   padding: 14px;
 }
-.page-list {
-  overflow: hidden;
-}
 .page-list .panel-heading {
-  margin-bottom: 10px;
+  margin-bottom: 7px;
+}
+.page-create-options {
+  position-area: bottom span-left;
+  position-try-fallbacks: flip-block, flip-inline;
+  justify-self: end;
+  align-self: start;
+  margin: 4px 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.page-create-options button.quiet {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: start;
+  color: var(--fg);
+}
+.page-create-options button:focus-visible,
+.page-item:focus-visible {
+  outline-offset: -2px;
+}
+.page-items {
+  display: grid;
+  gap: 3px;
+  max-height: min(43vh, 30rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 .page-item {
   display: flex;
@@ -1685,16 +1711,24 @@ button.device-profile-option {
   width: 100%;
   border-color: transparent;
   background: transparent;
-  padding: 10px 8px;
-  margin: 3px 0;
+  padding: 8px;
   font-weight: 400;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+.page-item > svg {
+  flex: none;
+}
+.page-item > span {
+  min-width: 0;
 }
 .page-item.selected {
   background: var(--primary-soft);
   color: var(--primary-text);
   font-weight: 600;
+}
+.page-item.selected:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary-soft) 85%, var(--primary));
 }
 .page-item small {
   display: block;
@@ -1707,25 +1741,42 @@ button.device-profile-option {
   border-top: 1px solid var(--border);
   margin-top: 12px;
   padding-top: 8px;
-  display: flex;
-  gap: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-.page-list-actions button {
-  font-size: 10px;
-  padding: 5px;
+.page-list-actions button.quiet {
+  display: grid;
+  place-items: center;
+  min-height: 28px;
+  padding: 4px 0;
 }
 
-.page-name {
-  background: transparent !important;
-  border: 1px solid transparent !important;
-  margin: 0 !important;
-  padding: 3px 0 !important;
-  font-size: 15px !important;
-  font-weight: 650;
+.editor-deck-heading {
+  flex-wrap: wrap;
+  gap: 8px;
 }
-.page-name:hover,
-.page-name:focus {
-  border-color: var(--border) !important;
+.page-name-field {
+  position: relative;
+  flex: 1 1 13rem;
+  min-width: 0;
+  max-width: 26rem;
+  margin: 0;
+  cursor: text;
+}
+.page-name-field > svg {
+  position: absolute;
+  inset-inline-start: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.editor-deck .page-name-field > input.page-name {
+  background: var(--card);
+  margin: 0;
+  padding: 5px 8px 5px 29px;
+  font-size: 15px;
+  font-weight: 650;
+  text-overflow: ellipsis;
 }
 .inspector .button-row {
   flex-wrap: wrap;
@@ -1997,7 +2048,8 @@ button.device-profile-option {
     padding: 22px 18px;
   }
   .editor-layout {
-    grid-template-columns: 128px minmax(240px, 1fr) 205px;
+    --page-list-width: 128px;
+    grid-template-columns: var(--page-list-width) minmax(240px, 1fr) 205px;
     gap: 10px;
   }
   .editor-layout .panel {

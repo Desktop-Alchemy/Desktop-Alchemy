@@ -34,7 +34,7 @@ Audio settings use current device readback and are separate from local Teams aut
 
 ## Pages
 
-The editor combines a page list, key layout, and properties. Display keys are 1–15, five columns by three rows from the top left. Bottom physical keys 16–18 run previous/home/next page by default.
+The editor combines a page list, key layout, and properties. Use **Add page** (+) in the list header to choose **Create page** or **Create dynamic page**. Display keys are 1–15, five columns by three rows from the top left. Bottom physical keys 16–18 run previous/home/next page by default.
 
 Create, duplicate, reorder, rename, or delete pages, keeping at least one. Edit key text, colors, image/GIF, and press action. Changes autosave after a short pause. The save status offers retry and preserves failed edits. Selecting a page changes the editing target only; Activate this page saves first and explicitly changes the active device page. Editing another page does not interrupt the displayed one. Imported assets are copied locally, independent of original files.
 
@@ -80,7 +80,7 @@ Counter example: key 1 increments; key 2 selects the next page. Development refe
 
 ## Dynamic pages
 
-Create a dynamic page from the M18 page list or from a plugin in **Extensions**. Choose a plugin page template, then select **Authorize page content** on the new page. You can rename, reorder, preview, or delete the page. Its plugin provides the images and actions on all 15 display keys. The three bottom keys retain their previous, home, and next navigation.
+Create a dynamic page from the M18 page list or from a plugin in **Extensions**. Choose a plugin page template, then select **Authorize page content** on the new page. You can rename, reorder, preview, or delete the page. The preview shows the 15 display keys after the authorized plugin publishes a frame. The three bottom keys retain their previous, home, and next navigation.
 
 Bind **Enter dynamic page** on an ordinary page to open the dynamic page with one key. **Allow automatic entry** is a separate confirmation for that device profile and page. Automatic entry can temporarily replace an ordinary page. Your current dynamic page stays in view if another plugin requests entry. The host restores the ordinary page when the triggering event ends or the plugin stops. The bottom navigation keys remain available throughout.
 

@@ -88,8 +88,38 @@ const textPositions = computed(() => [
 
 const tab = ref("home");
 const dynamicPicker = ref<{ profileId: string; pageId?: string } | null>(null);
-async function openDynamicEditor(profileId: string, pageId: string) {
+const pageCreateTrigger = ref<HTMLButtonElement>();
+const pageItems = ref<HTMLElement>();
+watch(
+  [pageItems, () => w.page.id, () => w.draft.pages.indexOf(w.page)],
+  () => {
+    const list = pageItems.value;
+    const selected = list?.querySelector('[aria-current="true"]');
+    if (!list || !selected) return;
+    const viewport = list.getBoundingClientRect();
+    const item = selected.getBoundingClientRect();
+    if (item.top < viewport.top) list.scrollTop -= viewport.top - item.top;
+    else if (item.bottom > viewport.bottom)
+      list.scrollTop += item.bottom - viewport.bottom;
+  },
+  { flush: "post" },
+);
+let dynamicPickerTrigger: Element | null = null;
+function openDynamicPicker(pageId?: string) {
+  dynamicPickerTrigger = pageId
+    ? document.activeElement
+    : (pageCreateTrigger.value ?? null);
+  dynamicPicker.value = { profileId: w.selectedProfileId, pageId };
+}
+async function closeDynamicPicker() {
+  const trigger = dynamicPickerTrigger;
+  dynamicPickerTrigger = null;
   dynamicPicker.value = null;
+  await nextTick();
+  if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true });
+}
+async function openDynamicEditor(profileId: string, pageId: string) {
+  void closeDynamicPicker();
   await w.selectDevice(profileId);
   if (w.selectedProfileId !== profileId) return;
   w.selectedPage = pageId;
@@ -968,68 +998,109 @@ onMounted(() => void w.init());
                     <div class="panel-heading">
                       <h2>{{ t("ui.pages") }}</h2>
                       <button
+                        ref="pageCreateTrigger"
+                        type="button"
                         class="quiet"
-                        :title="t('ui.createPage')"
-                        :aria-label="t('ui.createPage')"
+                        :title="t('ui.addPage')"
+                        :aria-label="t('ui.addPage')"
                         :disabled="w.draft.pages.length >= 200"
-                        @click="w.addPage()"
+                        popovertarget="page-create-options"
                       >
                         <AppIcon name="plus" :size="16" />
                       </button>
-                    </div>
-                    <button
-                      class="quiet"
-                      :disabled="!w.desktop || w.draft.pages.length >= 200"
-                      @click="
-                        dynamicPicker = { profileId: w.selectedProfileId }
-                      "
-                    >
-                      {{ t("ui.createDynamicPage") }}
-                    </button>
-                    <button
-                      v-for="p in w.draft.pages"
-                      :key="p.id"
-                      class="page-item"
-                      :class="{ selected: p.id === w.page.id }"
-                      @click="w.selectedPage = p.id"
-                    >
-                      <AppIcon name="pages" :size="16" /><span
-                        >{{ p.name
-                        }}<small v-if="p.dynamic">{{
-                          t("ui.dynamicPage")
-                        }}</small
-                        ><small
-                          v-if="
-                            p.id ===
-                            (w.state.active_dynamic_page ?? w.state.active_page)
-                          "
-                          >{{ t("ui.activePage") }}</small
-                        ></span
+                      <div
+                        id="page-create-options"
+                        class="page-create-options"
+                        popover
+                        role="group"
+                        :aria-label="t('ui.addPage')"
                       >
-                    </button>
+                        <button
+                          type="button"
+                          class="quiet"
+                          popovertarget="page-create-options"
+                          popovertargetaction="hide"
+                          :disabled="w.draft.pages.length >= 200"
+                          @click="w.addPage()"
+                        >
+                          {{ t("ui.createPage") }}
+                        </button>
+                        <button
+                          type="button"
+                          class="quiet"
+                          popovertarget="page-create-options"
+                          popovertargetaction="hide"
+                          :disabled="!w.desktop || w.draft.pages.length >= 200"
+                          @click="openDynamicPicker()"
+                        >
+                          {{ t("ui.createDynamicPage") }}
+                        </button>
+                      </div>
+                    </div>
+                    <div ref="pageItems" class="page-items">
+                      <button
+                        v-for="p in w.draft.pages"
+                        :key="p.id"
+                        class="page-item"
+                        :class="{ selected: p.id === w.page.id }"
+                        :aria-current="p.id === w.page.id ? 'true' : undefined"
+                        @click="w.selectedPage = p.id"
+                      >
+                        <AppIcon
+                          :name="p.dynamic ? 'extensions' : 'pages'"
+                          :size="16"
+                        />
+                        <span>
+                          {{ p.name }}
+                          <small v-if="p.dynamic">{{
+                            t("ui.dynamicPage")
+                          }}</small>
+                          <small
+                            v-if="
+                              p.id ===
+                              (w.state.active_dynamic_page ??
+                                w.state.active_page)
+                            "
+                          >
+                            {{ t("ui.activePage") }}
+                          </small>
+                        </span>
+                      </button>
+                    </div>
                     <div class="page-list-actions">
                       <button
                         class="quiet"
-                        :disabled="!!w.page.dynamic"
+                        :title="t('ui.duplicate')"
+                        :aria-label="t('ui.duplicate')"
+                        :disabled="
+                          !!w.page.dynamic || w.draft.pages.length >= 200
+                        "
                         @click="w.duplicatePage"
                       >
-                        {{ t("ui.duplicate") }}</button
-                      ><button
+                        <AppIcon name="copy" :size="15" />
+                      </button>
+                      <button
                         class="quiet"
                         :disabled="w.draft.pages[0].id === w.page.id"
+                        :title="t('ui.movePageUp')"
                         :aria-label="t('ui.movePageUp')"
                         @click="w.movePage(-1)"
                       >
-                        <AppIcon name="up" :size="14" /></button
-                      ><button
+                        <AppIcon name="up" :size="15" />
+                      </button>
+                      <button
                         class="quiet"
                         :disabled="w.draft.pages.at(-1)?.id === w.page.id"
+                        :title="t('ui.movePageDown')"
                         :aria-label="t('ui.movePageDown')"
                         @click="w.movePage(1)"
                       >
-                        <AppIcon name="down" :size="14" /></button
-                      ><button
+                        <AppIcon name="down" :size="15" />
+                      </button>
+                      <button
                         class="quiet danger"
+                        :title="t('ui.delete2')"
+                        :aria-label="t('ui.delete2')"
                         :disabled="
                           w.draft.pages.length < 2 ||
                           (!w.page.dynamic &&
@@ -1038,13 +1109,14 @@ onMounted(() => void w.init());
                         "
                         @click="deletePage"
                       >
-                        {{ t("ui.delete2") }}
+                        <AppIcon name="trash" :size="15" />
                       </button>
                     </div>
                   </aside>
                   <section class="panel editor-deck">
-                    <div class="panel-heading">
-                      <div>
+                    <div class="panel-heading editor-deck-heading">
+                      <label class="page-name-field">
+                        <AppIcon name="edit" :size="15" />
                         <input
                           v-model="w.page.name"
                           class="page-name"
@@ -1052,11 +1124,8 @@ onMounted(() => void w.init());
                           maxlength="60"
                           @input="w.edit"
                         />
-                        <p v-if="w.page.dynamic">
-                          {{ t("ui.dynamicPageReadOnly") }}
-                        </p>
-                      </div>
-                      <span class="badge">{{
+                      </label>
+                      <span v-if="!w.page.dynamic" class="badge muted">{{
                         t("phrases.keyCounts", {
                           displays:
                             w.currentProfile?.layout.display_keys.length ?? 0,
@@ -1072,12 +1141,7 @@ onMounted(() => void w.init());
                       :key="w.selectedProfileId + ':' + w.page.id"
                       :profile-id="w.selectedProfileId"
                       :page="w.page"
-                      @change-owner="
-                        dynamicPicker = {
-                          profileId: w.selectedProfileId,
-                          pageId: w.page.id,
-                        }
-                      "
+                      @change-owner="openDynamicPicker(w.page.id)"
                     />
                     <component
                       v-else
@@ -1492,7 +1556,7 @@ onMounted(() => void w.init());
       v-if="dynamicPicker"
       :profile-id="dynamicPicker.profileId"
       :page-id="dynamicPicker.pageId"
-      @close="dynamicPicker = null"
+      @close="closeDynamicPicker"
       @saved="openDynamicEditor"
     />
     <AppDialog
